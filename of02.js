@@ -22,7 +22,7 @@ function capture(t){
   S.vwNow=vw;
   S.cols.push({t,base:S.curBase,d:S.cur,bb:S.bb,ba:S.ba,va:S.va,vw});
   if(S.firstT==null)S.firstT=t;
-  while(S.cols.length>MAXCOL)S.cols.shift();
+  while(S.cols.length>MAXCOL){const i=S.cols.findIndex(c=>!c.hist);S.cols.splice(i<0?0:i,1)}
   S.colVer++;
   if(S.colVer%4===0)updateBigThr();
   detectBreakouts(t);
