@@ -14,7 +14,7 @@ function drawPrep(R){
   const DW=Math.round(portrait?Math.max(66,W*0.2):Math.min(170,W*0.15)),AX=52,PW=W-DW-AX;
   const TA=16,VH=Math.round(H*(portrait?0.13:0.17)),CH=Math.round(H*(portrait?0.08:0.1)),HH=H-VH-CH-TA;
   $("zoom").style.bottom=(VH+CH+TA+8)+"px";
-  const now=NOW(),win=+$("win").value*1000;
+  const now=NOW(),win=(self.winSec?winSec():+$("win").value)*1000;
   const span=Math.min(win,Math.max(15000,now-S.firstT)),t0=now-span;
   const x=t=>PW-(now-t)/span*PW;
   const tick=S.tick,dec=decimals(tick);
