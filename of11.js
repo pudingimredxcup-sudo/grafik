@@ -86,6 +86,6 @@ async function idbGet(k){const db=await idb();return new Promise((res,rej)=>{con
 async function idbPut(k,v){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction("rec","readwrite");tx.objectStore("rec").put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
 function loadSaved(coin){
   return Promise.race([
-    idbGet("live:"+coin).then(r=>r&&r.ev&&r.ev.length&&r.last>Date.now()-SAVE_MS?r:null).catch(()=>null),
+    idbGet("live:"+coin).then(r=>r&&r.ev&&r.ev.length&&r.last>Date.now()-HIST_MS?r:null).catch(()=>null),
     new Promise(res=>setTimeout(()=>res(null),2000))]);
 }
