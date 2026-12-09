@@ -8,7 +8,7 @@ function setSym(s,init){
   const was=init?null:S.mode;
   SYMB=s;$("sym").value=s;$("coin").value=SYM[s].hl;document.title=SYM[s].title;
   $("xgrp").style.display=s==="XAUUSD"?"":"none";
-  loadThr();loadChartDrawings();
+  loadThr();loadChartDrawings();const fpo=$("view").querySelector('option[value="fp"]');if(fpo){fpo.hidden=fpo.disabled=s==="XAUUSD";if(s==="XAUUSD"&&$("view").value==="fp"){$("view").value="map";FP.ver=-1;HM.dirty=true}}
   if(init)return;
   try{localStorage.setItem("of_sym",s);const st=JSON.parse(localStorage.getItem("gx_settings")||"{}");st.sym=s;localStorage.setItem("gx_settings",JSON.stringify(st))}catch(e){}
   if(was==="replay")exitReplay(false);
@@ -22,5 +22,5 @@ function setSym(s,init){
   $("xrow").onchange=()=>{saveX();if(S.mode==="live"&&srcFor()==="bn")openLive(true)};
   $("sym").onchange=()=>setSym($("sym").value,false);
   $("bigThr").addEventListener("change",saveThr);$("wallThr").addEventListener("change",saveThr);
-  setSym(SYMB,true);
+  setSym(SYMB,true);for(const [v,l] of [[3600,"1 sa"],[14400,"4 sa"]]){const o=document.createElement("option");o.value=v;o.textContent=l;$("win").insertBefore(o,$("winx"))}const saveNow=()=>{if(S.mode!=="live"||!S.ready||REC.ev.length<20)return;const cut=Date.now()-SAVE_MS;let i=0;while(i<REC.ev.length&&REC.ev[i][1]<cut)i++;idbPut("live:"+REC.coin,{coin:REC.coin,last:Date.now(),ev:REC.ev.slice(i)}).catch(()=>{})};document.addEventListener("visibilitychange",()=>{if(document.hidden)saveNow();else if(S.mode==="live"&&!userStop&&(!wsF||wsF.readyState>1))openLive(true)});addEventListener("pagehide",saveNow);setTimeout(()=>{if(S.mode==null&&!RP.on)openLive(true)},400);
 })();
