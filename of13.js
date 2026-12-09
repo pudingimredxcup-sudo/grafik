@@ -27,7 +27,7 @@ function exitReplay(quiet){
 }
 
 /* ================= dokunma / yakınlaştırma ================= */
-const ptrs=new Map();let lastTap=0,pinch0=null,WINX=null,winHM=0;function winSec(){const s=$("win");return s.value==="x"&&WINX?WINX:+s.value||180} function setWin(sec){WINX=Math.max(10,Math.min(1800,sec));const s=$("win");let o=$("winx");if(!o){o=document.createElement("option");o.id="winx";o.value="x";s.appendChild(o)}o.textContent=WINX<90?Math.round(WINX)+" sn":(WINX/60).toFixed(WINX<600?1:0)+" dk";s.value="x";FP.ver=-1;if(!winHM||Math.abs(WINX/winHM-1)>0.08){winHM=WINX;HM.dirty=true;GR.ver=-1}}
+const ptrs=new Map();let lastTap=0,pinch0=null,WINX=null,winHM=0;function winSec(){const s=$("win");return s.value==="x"&&WINX?WINX:+s.value||180} function setWin(sec){WINX=Math.max(10,Math.min(14400,sec));const s=$("win");let o=$("winx");if(!o){o=document.createElement("option");o.id="winx";o.value="x";s.appendChild(o)}o.textContent=WINX<90?Math.round(WINX)+" sn":(WINX<3600?(WINX/60).toFixed(WINX<600?1:0)+" dk":(WINX/3600).toFixed(1)+" sa");s.value="x";FP.ver=-1;if(!winHM||Math.abs(WINX/winHM-1)>0.08){winHM=WINX;HM.dirty=true;GR.ver=-1}}
 function markManual(zoom){S.autoZoom=false;if(!zoom)S.autoCenter=false;$("zc").classList.remove("on")}
 cvEl.addEventListener("pointerdown",e=>{
   audioInit();
