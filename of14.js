@@ -5,7 +5,7 @@
 const BN={book:null,buf:[],lastU:null,prevU:null,synced:false,ok:false,fallback:false,failT:null,emitT:null,resyncAt:0,G:0.1,dp:1,gen:0};
 const BN_REST="https://fapi.binance.com/fapi/v1/",BN_WS="wss://fstream.binance.com/public/stream?streams=xauusdt@depth@100ms",BN_WS_TRADE="wss://fstream.binance.com/market/stream?streams=xauusdt@aggTrade";
 function srcFor(){if(SYMB!=="XAUUSD")return "hl";const v=$("xsrc").value;return v==="hl"?"hl":v==="bn"?"bn":BN.fallback?"hl":"bn"}
-function srcLabel(){return srcFor()==="bn"?"Binance XAUUSDT (satır "+bnRow()+")":$("coin").value.trim()+" (Hyperliquid)"}
+function srcLabel(){return srcFor()==="bn"?"Binance XAUUSDT (satır "+bnRow()+") · işlem "+(Date.now()-(BN.wsT||0)<5000?"canlı":BN.nTr?"REST":"bekleniyor")+" "+(BN.nTr||0):$("coin").value.trim()+" (Hyperliquid)"}
 function bnRow(){const g=+$("xrow").value||0.1;BN.G=g;BN.dp=decimals(g);return g}
 const bnPx=k=>+(k*BN.G).toFixed(BN.dp);
 function bnHist(){
@@ -15,7 +15,7 @@ function bnHist(){
 function bnPush(m){const t=Date.now();if(!S.ready){liveQ.push(["fine",m,t]);tryReady();return}handleMsg("fine",m,t)}
 function bnOpen(){
   const gen=++BN.gen;bnRow();
-  BN.book={b:new Map(),a:new Map()};BN.buf=[];BN.lastU=null;BN.synced=false;BN.ok=false;
+  BN.book={b:new Map(),a:new Map()};BN.buf=[];BN.lastU=null;BN.synced=false;BN.ok=false;BN.aid=null;BN.nTr=0;BN.wsT=0;
   let w;try{w=new WebSocket(BN_WS)}catch(e){return bnFail()}
   wsF=w;bnTradeWs(gen);
   w.onopen=()=>bnSnap(gen);
@@ -27,7 +27,7 @@ function bnOpen(){
   clearInterval(BN.emitT);BN.emitT=setInterval(()=>{if(gen!==BN.gen||wsF!==w){clearInterval(BN.emitT);return}bnEmit()},SAMPLE);
   clearTimeout(BN.failT);BN.failT=setTimeout(()=>{if(gen===BN.gen&&wsF===w&&!BN.ok&&!userStop)bnFail()},10000);
 }
-function bnTradeWs(gen){let t;try{t=new WebSocket(BN_WS_TRADE)}catch(e){return}wsC=t;t.onmessage=ev=>{if(gen!==BN.gen)return;let m;try{m=JSON.parse(ev.data)}catch(e){return}const d=m&&m.data;if(d&&d.e==="aggTrade")bnTrade(d)};t.onclose=()=>{if(userStop||gen!==BN.gen||wsC!==t)return;setTimeout(()=>{if(!userStop&&gen===BN.gen)bnTradeWs(gen)},2000)}} function bnSnap(gen){
+function bnTradeWs(gen){let t;try{t=new WebSocket(BN_WS_TRADE)}catch(e){}if(t){wsC=t;t.onmessage=ev=>{if(gen!==BN.gen)return;let m;try{m=JSON.parse(ev.data)}catch(e){return}const d=m&&m.data;if(d&&d.e==="aggTrade"){BN.wsT=Date.now();bnTr(d)}};t.onclose=()=>{if(userStop||gen!==BN.gen||wsC!==t)return;setTimeout(()=>{if(!userStop&&gen===BN.gen)bnTradeWs(gen)},2000)}}if(BN.pollOn!==gen){BN.pollOn=gen;bnPoll(gen)}} function bnTr(d){if(BN.aid!=null&&d.a<=BN.aid)return;BN.aid=d.a;BN.nTr=(BN.nTr||0)+1;bnTrade(d)} function bnPoll(gen){if(gen!==BN.gen||userStop)return;const go=Date.now()-(BN.wsT||0)>5000,nx=()=>setTimeout(()=>bnPoll(gen),go?1500:3000);if(!go)return nx();fetch(BN_REST+"aggTrades?symbol=XAUUSDT&"+(BN.aid==null?"limit=1":"fromId="+(BN.aid+1)+"&limit=1000")).then(r=>r.json()).then(a=>{if(gen!==BN.gen||!Array.isArray(a))return;if(BN.aid==null){if(a.length)BN.aid=a[a.length-1].a}else for(const x of a)bnTr({a:x.a,m:x.m,p:x.p,q:x.q,T:x.T})}).catch(()=>{}).finally(nx)} function bnSnap(gen){
   fetch(BN_REST+"depth?symbol=XAUUSDT&limit=1000").then(r=>r.json()).then(s=>{
     if(gen!==BN.gen||!s||!Array.isArray(s.bids))return;
     const B=BN.book;B.b.clear();B.a.clear();
