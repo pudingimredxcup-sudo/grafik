@@ -3,7 +3,7 @@
    Binance defteri 0.01 adımlıdır; harita için "satır" boyuna (vars. 0.10) toplanır.
    Yerel defter: REST anlık görüntü + 100 ms fark akışı (Binance'in önerdiği eşitleme yöntemi). */
 const BN={book:null,buf:[],lastU:null,prevU:null,synced:false,ok:false,fallback:false,failT:null,emitT:null,resyncAt:0,G:0.1,dp:1,gen:0};
-const BN_REST="https://fapi.binance.com/fapi/v1/",BN_WS="wss://fstream.binance.com/stream?streams=xauusdt@depth@100ms/xauusdt@aggTrade";
+const BN_REST="https://fapi.binance.com/fapi/v1/",BN_WS="wss://fstream.binance.com/public/stream?streams=xauusdt@depth@100ms",BN_WS_TRADE="wss://fstream.binance.com/market/stream?streams=xauusdt@aggTrade";
 function srcFor(){if(SYMB!=="XAUUSD")return "hl";const v=$("xsrc").value;return v==="hl"?"hl":v==="bn"?"bn":BN.fallback?"hl":"bn"}
 function srcLabel(){return srcFor()==="bn"?"Binance XAUUSDT (satır "+bnRow()+")":$("coin").value.trim()+" (Hyperliquid)"}
 function bnRow(){const g=+$("xrow").value||0.1;BN.G=g;BN.dp=decimals(g);return g}
@@ -17,7 +17,7 @@ function bnOpen(){
   const gen=++BN.gen;bnRow();
   BN.book={b:new Map(),a:new Map()};BN.buf=[];BN.lastU=null;BN.synced=false;BN.ok=false;
   let w;try{w=new WebSocket(BN_WS)}catch(e){return bnFail()}
-  wsF=w;
+  wsF=w;bnTradeWs(gen);
   w.onopen=()=>bnSnap(gen);
   w.onmessage=ev=>{if(gen!==BN.gen)return;let m;try{m=JSON.parse(ev.data)}catch(e){return}const d=m&&m.data;if(!d)return;
     if(d.e==="aggTrade")bnTrade(d);else if(d.e==="depthUpdate")bnDiff(d,gen)};
@@ -27,7 +27,7 @@ function bnOpen(){
   clearInterval(BN.emitT);BN.emitT=setInterval(()=>{if(gen!==BN.gen||wsF!==w){clearInterval(BN.emitT);return}bnEmit()},SAMPLE);
   clearTimeout(BN.failT);BN.failT=setTimeout(()=>{if(gen===BN.gen&&wsF===w&&!BN.ok&&!userStop)bnFail()},10000);
 }
-function bnSnap(gen){
+function bnTradeWs(gen){let t;try{t=new WebSocket(BN_WS_TRADE)}catch(e){return}wsC=t;t.onmessage=ev=>{if(gen!==BN.gen)return;let m;try{m=JSON.parse(ev.data)}catch(e){return}const d=m&&m.data;if(d&&d.e==="aggTrade")bnTrade(d)};t.onclose=()=>{if(userStop||gen!==BN.gen||wsC!==t)return;setTimeout(()=>{if(!userStop&&gen===BN.gen)bnTradeWs(gen)},2000)}} function bnSnap(gen){
   fetch(BN_REST+"depth?symbol=XAUUSDT&limit=1000").then(r=>r.json()).then(s=>{
     if(gen!==BN.gen||!s||!Array.isArray(s.bids))return;
     const B=BN.book;B.b.clear();B.a.clear();
