@@ -8,9 +8,9 @@ function srcFor(){if(SYMB!=="XAUUSD")return "hl";const v=$("xsrc").value;return 
 function srcLabel(){return srcFor()==="bn"?"Binance XAUUSDT (satır "+bnRow()+") · işlem "+(Date.now()-(BN.wsT||0)<5000?"canlı":BN.nTr?"REST":"bekleniyor")+" "+(BN.nTr||0):$("coin").value.trim()+" (Hyperliquid)"}
 function bnRow(){const g=+$("xrow").value||0.1;BN.G=g;BN.dp=decimals(g);return g}
 const bnPx=k=>+(k*BN.G).toFixed(BN.dp);
-function bnHist(){
+function bnHist(g){
   fetch(BN_REST+"klines?symbol=XAUUSDT&interval=1m&limit="+Math.min(1500,Math.ceil((Date.now()-histFrom(Date.now()))/60000))).then(r=>r.json())
-    .then(a=>{if(Array.isArray(a)&&histCandles==null){histCandles=a.map(k=>({t:k[0],T:k[6],o:k[1],h:k[2],l:k[3],c:k[4],v:k[5]}));tryReady()}}).catch(()=>{});
+    .then(a=>{if(g===LG&&Array.isArray(a)&&histCandles==null){histCandles=a.map(k=>({t:k[0],T:k[6],o:k[1],h:k[2],l:k[3],c:k[4],v:k[5]}));tryReady()}}).catch(()=>{});
 }
 function bnPush(m){const t=Date.now();if(!S.ready){liveQ.push(["fine",m,t]);tryReady();return}handleMsg("fine",m,t)}
 function bnOpen(){
@@ -19,7 +19,7 @@ function bnOpen(){
   let w;try{w=new WebSocket(BN_WS)}catch(e){return bnFail()}
   wsF=w;bnTradeWs(gen);
   w.onopen=()=>bnSnap(gen);
-  w.onmessage=ev=>{if(gen!==BN.gen)return;let m;try{m=JSON.parse(ev.data)}catch(e){return}const d=m&&m.data;if(!d)return;
+  w.onmessage=ev=>{if(gen!==BN.gen)return;lastRx=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}const d=m&&m.data;if(!d)return;
     if(d.e==="aggTrade")bnTrade(d);else if(d.e==="depthUpdate")bnDiff(d,gen)};
   w.onerror=()=>{if(BN.ok)setStatus("Binance bağlantı hatası, yeniden deneniyor...","err")};
   w.onclose=()=>{if(userStop||gen!==BN.gen)return;if(!BN.ok)return bnFail();
@@ -35,7 +35,7 @@ function bnTradeWs(gen){let t;try{t=new WebSocket(BN_WS_TRADE)}catch(e){}if(t){w
     for(const [p,q] of s.asks)if(+q>0)B.a.set(+p,+q);
     BN.lastU=s.lastUpdateId;BN.synced=false;
     const buf=BN.buf;BN.buf=[];for(const d of buf)bnDiff(d,gen);
-    BN.ok=true;
+    BN.ok=true;BN.fails=0;BN.everOk=true;
   }).catch(()=>{if(gen===BN.gen&&!BN.ok)bnFail()});
 }
 function bnDiff(d,gen){
@@ -72,7 +72,7 @@ function bnTrade(d){
 }
 function bnFail(){
   BN.gen++;
-  if($("xsrc").value==="bn"){stopAll();setStatus("Binance XAUUSDT'ye bağlanılamadı. Ayarlar → Altın kaynağı: Otomatik ya da Hyperliquid seç.","err");return}
+  if(userStop||S.mode!=="live")return;if(document.hidden){BN.retryVis=true;return}BN.fails=(BN.fails||0)+1;if($("xsrc").value==="bn"||BN.everOk||BN.fails<3){setStatus("Binance'e bağlanılamadı, yeniden deneniyor ("+BN.fails+")...","err");clearTimeout(retryT);retryT=setTimeout(()=>{if(!userStop&&S.mode==="live")openLive(false)},Math.min(15000,1500*BN.fails));return}BN.fails=0;
   BN.fallback=true;
   setStatus("Binance verisi gelmedi, Hyperliquid xyz:GOLD'a geçiliyor...","err");
   setTimeout(()=>{if(!userStop)openLive(true)},800);
