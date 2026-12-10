@@ -27,7 +27,7 @@ function exitReplay(quiet){
 }
 
 /* ================= dokunma / yakınlaştırma ================= */
-const ptrs=new Map();let lastTap=0,pinch0=null,WINX=null,winHM=0;function winSec(){const s=$("win");return s.value==="x"&&WINX?WINX:+s.value||180} function setWin(sec){WINX=Math.max(10,Math.min(14400,sec));const s=$("win");let o=$("winx");if(!o){o=document.createElement("option");o.id="winx";o.value="x";s.appendChild(o)}o.textContent=WINX<90?Math.round(WINX)+" sn":(WINX<3600?(WINX/60).toFixed(WINX<600?1:0)+" dk":(WINX/3600).toFixed(1)+" sa");s.value="x";FP.ver=-1;if(!winHM||Math.abs(WINX/winHM-1)>0.08){winHM=WINX;HM.dirty=true;GR.ver=-1}}
+const ptrs=new Map();let lastTap=0,pinch0=null,WINX=null,winHM=0;function winSec(){const s=$("win");return s.value==="x"&&WINX?WINX:+s.value||180} function setWin(sec){WINX=Math.max(10,Math.min(259200,sec));const s=$("win");let o=$("winx");if(!o){o=document.createElement("option");o.id="winx";o.value="x";s.appendChild(o)}o.textContent=WINX<90?Math.round(WINX)+" sn":(WINX<3600?(WINX/60).toFixed(WINX<600?1:0)+" dk":(WINX/3600).toFixed(1)+" sa");s.value="x";FP.ver=-1;if(!winHM||Math.abs(WINX/winHM-1)>0.08){winHM=WINX;HM.dirty=true;GR.ver=-1}}
 function markManual(zoom){S.autoZoom=false;if(!zoom)S.autoCenter=false;$("zc").classList.remove("on")}
 cvEl.addEventListener("pointerdown",e=>{
   audioInit();
@@ -40,14 +40,14 @@ cvEl.addEventListener("pointermove",e=>{
   if(ptrs.size===1&&S.tick){const dy=e.clientY-p.y;if(dy!==0){S.center+=dy/S.rowH*S.tick;S.target=S.center;markManual(false)}}
   p.x=e.clientX;p.y=e.clientY;
   if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(d>10){const f=pinch0.d/d;if(pinch0.ax!=="h"){S.half=Math.max(6,Math.min(HALF-10,pinch0.h*f));markManual(true)}if(pinch0.ax!=="v")setWin(pinch0.w*f)}}
+    if(d>10){const f=pinch0.d/d;if(pinch0.ax!=="h"){S.half=Math.max(6,Math.min(HMAX,pinch0.h*f));markManual(true)}if(pinch0.ax!=="v")setWin(pinch0.w*f)}}
 });
 const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2){if(pinch0&&pinch0.ax!=="v"){HM.dirty=true;GR.ver=-1;FP.ver=-1;winHM=WINX}pinch0=null}};
 cvEl.addEventListener("pointerup",up);cvEl.addEventListener("pointercancel",up);
-cvEl.addEventListener("wheel",e=>{e.preventDefault();if(e.shiftKey){setWin(winSec()*(e.deltaY>0?1.12:0.89));return}S.half=Math.max(6,Math.min(HALF-10,S.half*(e.deltaY>0?1.12:0.89)));markManual(true)},{passive:false});
+cvEl.addEventListener("wheel",e=>{e.preventDefault();if(e.shiftKey){setWin(winSec()*(e.deltaY>0?1.12:0.89));return}S.half=Math.max(6,Math.min(HMAX,S.half*(e.deltaY>0?1.12:0.89)));markManual(true)},{passive:false});
 function autoView(){S.autoZoom=true;S.autoCenter=true;$("zc").classList.add("on")}
 $("zin").onclick=()=>{S.half=Math.max(6,S.half*0.75);markManual(true)};
-$("zout").onclick=()=>{S.half=Math.min(HALF-10,S.half*1.33);markManual(true)};
+$("zout").onclick=()=>{S.half=Math.min(HMAX,S.half*1.33);markManual(true)};
 $("zc").onclick=autoView;$("zin").style.display=$("zout").style.display="none";
 
 /* ================= kontroller ================= */
