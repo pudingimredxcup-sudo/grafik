@@ -9,7 +9,7 @@ function srcLabel(){return srcFor()==="bn"?"Binance XAUUSDT (satır "+bnRow()+")
 function bnRow(){const g=+$("xrow").value||0.1;BN.G=g;BN.dp=decimals(g);return g}
 const bnPx=k=>+(k*BN.G).toFixed(BN.dp);
 function bnHist(){
-  fetch(BN_REST+"klines?symbol=XAUUSDT&interval=1m&limit="+Math.round(HIST_MS/60000)).then(r=>r.json())
+  fetch(BN_REST+"klines?symbol=XAUUSDT&interval=1m&limit="+Math.min(1500,Math.ceil((Date.now()-histFrom(Date.now()))/60000))).then(r=>r.json())
     .then(a=>{if(Array.isArray(a)&&histCandles==null){histCandles=a.map(k=>({t:k[0],T:k[6],o:k[1],h:k[2],l:k[3],c:k[4],v:k[5]}));tryReady()}}).catch(()=>{});
 }
 function bnPush(m){const t=Date.now();if(!S.ready){liveQ.push(["fine",m,t]);tryReady();return}handleMsg("fine",m,t)}
