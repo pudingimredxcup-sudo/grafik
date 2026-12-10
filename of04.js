@@ -23,7 +23,7 @@ function buildHeat(t0,center,half,tick){
   thresholds(c0,c1,center,half,tick);
   if(HM.cv.width!==w||HM.cv.height!==n){HM.cv.width=w;HM.cv.height=n;HM.img=HM.ctx.createImageData(w,n)}
   const D=HM.img.data,lo=Math.max(1e-9,S.lo),lr=Math.log(Math.max(S.hi/lo,1.0001));
-  let j=c0;
+  let j=c0;const PF=new Float32Array(n),sm=dtc<=SAMPLE*2;
   for(let xi=0;xi<w;xi++){
     const ti=tA+(xi+0.5)*dtc;while(j<c1-1&&S.cols[j+1].t<=ti)j++;
     const col=S.cols[j],d=(col.d&&ti-col.t<=gap)?col.d:null,o=d?Math.round((top-col.base)/tick)+HALF:0;
@@ -32,9 +32,9 @@ function buildHeat(t0,center,half,tick){
       if(d&&i>=0&&i<NROW){const v=d[i];
         if(v!==0){const a=v<0?-v:v;
           // alt kesimin (varsayılan: ortanca) altı koyu mavi tonlarda kalır; yalnızca ortalamanın belirgin üstü parlar
-          let f=a<=lo?0.04+0.14*Math.sqrt(a/lo):0.18+0.82*Math.min(1,Math.log(a/lo)/lr);
+          let f=a<=lo?0.01+0.07*(a/lo):0.12+0.88*Math.pow(Math.min(1,Math.log(a/lo)/lr),0.85);
           if(v<0)f=0.03+f*0.2;
-          const k=Math.round(f*255)*3;R=LUT[k];G=LUT[k+1];B=LUT[k+2]}}
+          if(sm&&PF[r]>0)f=f*0.7+PF[r]*0.3;PF[r]=f;const k=Math.round(f*255)*3;R=LUT[k];G=LUT[k+1];B=LUT[k+2]}}
       D[p]=R;D[p+1]=G;D[p+2]=B;D[p+3]=255;
     }
   }
