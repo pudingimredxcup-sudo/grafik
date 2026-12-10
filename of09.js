@@ -22,7 +22,7 @@ function drawPart8(R){
   if(showVA&&S.va)tg.push(["VAH",S.va.vah,VA_C,"#120a2a"],["VAL",S.va.val,VA_C,"#120a2a"],["POC",S.va.poc,POC_C,"#fff"]);
   if(showVW&&S.vwNow)tg.push(["VWAP",S.vwNow.m,VW_C,"#000"]);
   const tags=tg.map(([name,p,bg,fg])=>({name,p,bg,fg,Y:y(p)})).filter(t=>t.Y>-8&&t.Y<HH+8);
-  tags.push({name:null,p:lastPx,bg:S.lastBuy?"#1fb85a":"#e23a50",fg:"#fff",Y:y(lastPx)});
+  if(fpMode||S.ba==null)tags.push({name:null,p:lastPx,bg:S.lastBuy?"#1fb85a":"#e23a50",fg:"#fff",Y:y(lastPx)});else tags.push({name:"ASK",p:S.ba,bg:"#e8324c",fg:"#fff",Y:y(S.ba)},{name:"BID",p:S.bb,bg:"#14b85e",fg:"#fff",Y:y(S.bb)});
   tags.sort((a,b)=>a.Y-b.Y);
   for(const t of tags)t.Yc=Math.min(HH-9,Math.max(9,t.Y));
   for(let i=1;i<tags.length;i++)if(tags[i].Yc<tags[i-1].Yc+18)tags[i].Yc=tags[i-1].Yc+18;
