@@ -1,4 +1,4 @@
-"use strict";
+"use strict";function drawBA(c0,c1,x,y,PW,dec,rowH){const P=[new Path2D(),new Path2D()],o=Math.max(rowH/2,2.5),yb=v=>y(v)+o,ya=v=>y(v)-o;for(let s=0;s<2;s++){let st=false,py=0;for(let c=c0;c<c1;c++){const k=S.cols[c],v=s?k.ba:k.bb;if(v==null){st=false;continue}const X=Math.max(-2,x(k.t)),Y=s?ya(v):yb(v);if(!st){P[s].moveTo(X,Y);st=true}else{P[s].lineTo(X,py);P[s].lineTo(X,Y)}py=Y}if(st){P[s].lineTo(PW,py);P[s].lineTo(PW,s?ya(S.ba):yb(S.bb))}}ctx.setLineDash([]);ctx.lineJoin="round";ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=3.6;ctx.stroke(P[0]);ctx.stroke(P[1]);ctx.lineWidth=1.8;ctx.strokeStyle="#2ef08a";ctx.stroke(P[0]);ctx.strokeStyle="#ff4d66";ctx.stroke(P[1]);}
 function drawPart4(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf}=R;
   {const hp=new Path2D();let st=false,lastX=0,lastY=0;
@@ -18,7 +18,7 @@ function drawPart4(R){
       if(!started){ctx.moveTo(X,Y);started=true}else{ctx.lineTo(X,py);ctx.lineTo(X,Y)}py=Y}
     if(started&&cur!=null){ctx.lineTo(PW,py);ctx.lineTo(PW,y(cur))}ctx.stroke();ctx.setLineDash([]);
   };
-  if(!fpMode&&rowH>=1.2&&S.bb!=null){stepLine(k=>k.bb,S.bb,"#3cf08a");stepLine(k=>k.ba,S.ba,"#ff5c70")}
+  
   ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=1;ctx.beginPath();
   ctx.moveTo(0,Math.round(y(lastPx))+.5);ctx.lineTo(PW,Math.round(y(lastPx))+.5);ctx.stroke();
   Object.assign(R,{stepLine});
@@ -42,7 +42,7 @@ function drawPart5(R){
     for(const [X,Y,v] of labels)ctx.fillText(fmt(v),X,Y+3.5);
     ctx.shadowBlur=0;
   }
-  Object.assign(R,{slot,vslot});
+  if(!fpMode&&rowH>=1.2&&S.bb!=null)drawBA(c0,c1,x,y,PW,dec,rowH);Object.assign(R,{slot,vslot});
 }
 function drawPart6(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot}=R;
