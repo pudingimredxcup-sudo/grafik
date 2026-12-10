@@ -52,7 +52,7 @@ function drawPart1(R){
       ctx.drawImage(HM.cv,0,0,HM.w,HM.n,xA,yImg,xB-xA,hImg);
       const lc=S.cols[S.cols.length-1];
       if(xB<PW&&lc&&lc.d)ctx.drawImage(HM.cv,HM.w-1,0,1,HM.n,xB,yImg,PW-xB,hImg);
-      ctx.imageSmoothingEnabled=true;
+      ctx.imageSmoothingEnabled=true;if(rowH>=5){ctx.fillStyle="rgba(0,0,0,"+Math.min(.45,.12+rowH*.025)+")";const xs=Math.max(0,xA);for(let p=Math.ceil(vBot/tick)*tick;p<=vTop+tick;p+=tick)ctx.fillRect(xs,Math.round(y(p)+rowH/2),PW-xs,1)}
     }
   }
   const lstep=niceStep(Math.max(tick,26/rowH*tick));
