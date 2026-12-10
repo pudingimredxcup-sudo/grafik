@@ -8,7 +8,7 @@ function stats(){
     `<span>Defter <b class="${imb>=0?"pos":"neg"}">${imb>=0?"+":""}${imb.toFixed(0)}%</b></span>`+
     `<span>CVD <b class="${S.cvd>=0?"pos":"neg"}">${S.cvd>=0?"+":""}${S.cvd.toFixed(1)}</b></span>`+
     (S.vwNow?`<span>VWAP <b>${S.vwNow.m.toFixed(dec)}</b></span>`:"")+`<span>İşlem <b>${S.count}</b></span>`;
-  $("bigA").textContent=isFinite(S.bigA)?"(oto "+fmt(S.bigA)+")":"(oto)";
+  const mb=+$("bigThr").value;$("bigA").textContent=mb>0?"("+cEq(mb)+")":isFinite(S.bigA)?"(oto "+fmt(S.bigA)+" "+cEq(S.bigA)+")":"(oto)";
   const wt=wallThr();$("wallA").textContent=+$("wallThr").value>0?"":isFinite(wt)?"(oto "+fmt(wt)+")":"(oto)";
   const mins=REC.ev.length?((REC.ev[REC.ev.length-1][1]-REC.ev[0][1])/60000).toFixed(1):"0";
   $("recInfo").textContent="Kayıtta "+mins+" dk veri";
@@ -49,33 +49,49 @@ function handleMsg(kind,m,t){
     if(S.mode==="live")setStatus("Canlı: "+srcLabel()+(S.histInfo?" · "+S.histInfo:""),"live");
   }else if(m.channel==="trades"&&Array.isArray(m.data)){
     const arr=m.data.slice().sort((p,q)=>p.time-q.time);
-    for(const tr of arr)onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");
+    for(const tr of arr)if(!(tr.time<=S.skipT))onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");
   }
 }
 
 /* ---- gerçek geçmiş + kayıtlı oturum ---- */
 const INFO_URL="https://api.hyperliquid.xyz/info",HIST_MS=4*3600*1000,SAVE_MS=30*60*1000;
-let liveQ=[],histCandles=null,restored,histTimer=null;
-function candleReq(coin){const now=Date.now();return {type:"candleSnapshot",req:{coin,interval:"1m",startTime:now-HIST_MS,endTime:now}}}
+let liveQ=[],histCandles=null,restored,histTimer=null,cloud=null;
+// mum geçmişi: son 4 saat; oturum profili daha eskiden başlıyorsa oradan (en çok 25 saat)
+function histFrom(now){return Math.max(now-25*3600000,Math.min(now-HIST_MS,sessStart(now)))}
+function candleReq(coin){const now=Date.now();return {type:"candleSnapshot",req:{coin,interval:"1m",startTime:histFrom(now),endTime:now}}}
+/* ---- 7/24 bulut kaydedici (Cloudflare): telefon kapalıyken de kaydedilen order flow ---- */
+const REC_DEF="",DETAIL_MS=25*60000;
+function recUrl(){let u="";try{u=localStorage.getItem("of_rec")||""}catch(e){}u=(u||REC_DEF).trim().replace(/\/+$/,"");return /^https:\/\/[^\s]+$/.test(u)?u:""}
+function loadCloud(coin){
+  const u=recUrl();if(!u)return Promise.resolve(null);
+  const now=Date.now(),from=now-HIST_MS;
+  return Promise.race([
+    fetch(u+"/ev?coin="+encodeURIComponent(coin)+"&from="+from+"&detail="+(now-DETAIL_MS)).then(r=>r.ok?r.json():null)
+      .then(d=>d&&Array.isArray(d.ev)&&d.ev.length?d.ev.filter(e=>Array.isArray(e)&&e[1]>=from).sort((a,b)=>a[1]-b[1]):null).catch(()=>null),
+    new Promise(res=>setTimeout(()=>res(null),9000))]);
+}
 function tryReady(){
-  if(S.ready||S.mode!=="live"||histCandles==null||restored===undefined)return;
+  if(S.ready||S.mode!=="live"||histCandles==null||restored===undefined||cloud===undefined)return;
   const fq=liveQ.find(q=>q[0]==="fine"&&q[1].channel==="l2Book");if(!fq)return;
   const L=fq[1].data.levels,b=L[0].map(l=>({px:+l.px,sz:+l.sz})),a=L[1].map(l=>({px:+l.px,sz:+l.sz}));
   const g=Math.min(minGap(b),minGap(a));if(isFinite(g))S.tick=+g.toPrecision(6);
   if(S.tick==null)return;
   SILENT=true;
-  const now=Date.now(),evs=restored&&restored.ev||[];
+  const now=Date.now(),useCloud=!!(cloud&&cloud.length),evs=useCloud?cloud:restored&&restored.ev||[];
+  sessInit(now);
   const rStart=evs.length?evs[0][1]:Infinity,rEnd=evs.length?evs[evs.length-1][1]:-Infinity;
   const cs=histCandles.map(c=>({t:+c.t,T:+c.T,o:+c.o,h:+c.h,l:+c.l,c:+c.c,v:+c.v})).filter(c=>isFinite(c.t)&&isFinite(c.c)).sort((p,q)=>p.t-q.t);
   let nh=0;
-  for(const c of cs)if(c.T<rStart&&c.T<=now){addHist(c);nh++}
-  if(evs.length){simulate(evs);
+  for(const c of cs)if(c.T<rStart&&c.T<=now){if(c.T<now-HIST_MS)addHist(c,true);else{addHist(c);nh++}}
+  if(evs.length){simulate(evs,now-DETAIL_MS);S.skipT=rEnd;
     for(const c of cs)if(c.t>rEnd&&c.T<=now){addHist(c);nh++}}
   SILENT=false;
   const parts=[];
   if(nh)parts.push("geçmiş "+(nh>=60?(nh/60).toFixed(1)+" sa":nh+" dk")+" (1 dk mum)");
   else parts.push("geçmiş alınamadı");
-  if(evs.length){const mm=(rEnd-rStart)/60000;parts.push("önceki oturum "+(mm<1?"<1":mm.toFixed(0))+" dk geri yüklendi")}
+  if(evs.length){const mm=(rEnd-rStart)/60000,d=mm<1?"<1 dk":mm>=60?(mm/60).toFixed(1)+" sa":mm.toFixed(0)+" dk";parts.push(useCloud?"kaydedici "+d:"önceki oturum "+d+" geri yüklendi")}
+  else if(recUrl())parts.push("kaydediciye ulaşılamadı");
+  if(PSES[$("pstart").value])parts.push("profil: "+PSES[$("pstart").value][3]);
   S.histInfo=parts.join(" · ");
   S.ready=true;HM.dirty=true;GR.ver=-1;FP.ver=-1;
   const q=liveQ;liveQ=[];for(const [kind,m,t] of q)handleMsg(kind,m,t);
