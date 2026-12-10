@@ -8,9 +8,13 @@ function srcFor(){if(SYMB!=="XAUUSD")return "hl";const v=$("xsrc").value;return 
 function srcLabel(){return srcFor()==="bn"?"Binance XAUUSDT (satır "+bnRow()+") · işlem "+(Date.now()-(BN.wsT||0)<5000?"canlı":BN.nTr?"REST":"bekleniyor")+" "+(BN.nTr||0):$("coin").value.trim()+" (Hyperliquid)"}
 function bnRow(){const g=+$("xrow").value||0.1;BN.G=g;BN.dp=decimals(g);return g}
 const bnPx=k=>+(k*BN.G).toFixed(BN.dp);
+// Binance tek istekte en çok 1500 mum verir: 24 sa üstü geçmiş parça parça istenir
 function bnHist(g){
-  fetch(BN_REST+"klines?symbol=XAUUSDT&interval=1m&limit="+Math.min(1500,Math.ceil((Date.now()-histFrom(Date.now()))/60000))).then(r=>r.json())
-    .then(a=>{if(g===LG&&Array.isArray(a)&&histCandles==null){histCandles=a.map(k=>({t:k[0],T:k[6],o:k[1],h:k[2],l:k[3],c:k[4],v:k[5]}));tryReady()}}).catch(()=>{});
+  const now=Date.now(),from=histFrom(now),reqs=[];
+  for(let s=Math.floor(from/60000)*60000;s<now;s+=1500*60000)
+    reqs.push(fetch(BN_REST+"klines?symbol=XAUUSDT&interval=1m&startTime="+s+"&limit=1500").then(r=>r.json()).then(a=>Array.isArray(a)?a:[]).catch(()=>[]));
+  Promise.all(reqs).then(L=>{if(g!==LG||histCandles!=null)return;const a=[];for(const p of L)for(const k of p)a.push(k);if(!a.length)return;
+    histCandles=a.map(k=>({t:k[0],T:k[6],o:k[1],h:k[2],l:k[3],c:k[4],v:k[5]}));tryReady()});
 }
 function bnPush(m){const t=Date.now();if(!S.ready){liveQ.push(["fine",m,t]);tryReady();return}handleMsg("fine",m,t)}
 function bnOpen(){
