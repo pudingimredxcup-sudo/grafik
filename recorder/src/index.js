@@ -104,13 +104,21 @@ export class Recorder extends DurableObject {
       const now = Date.now(), from = +u.searchParams.get("from") || now - 4 * 3600000, to = +u.searchParams.get("to") || now;
       const detail = +u.searchParams.get("detail") || now - 25 * 60000;
       const k0 = Math.floor(from / 60000) - 1, k1 = Math.floor(to / 60000) + 1, kd = Math.floor(detail / 60000);
+      // step (ms) verilirse eski kısım seyreltilir: her step için bir F ve bir C defteri, işlemler step+yön+fiyat başına toplanır
+      const step = +u.searchParams.get("step") || 0, agg = step >= 30000 ? new Map() : null, lastB = {}, c = this.cur;
       const parts = [];
       for (const r of this.sql.exec("SELECT k,tr,bk,b15 FROM m WHERE k>=? AND k<=? ORDER BY k", k0, k1)) {
-        if (r.tr) parts.push(r.tr);
-        const b = r.k >= kd ? r.bk : r.b15; if (b) parts.push(b);
+        if (c && r.k === c.k) continue; // güncel dakika aşağıda tampondan eklenir (çift sayılmasın)
+        if (!agg || r.k >= kd) { if (r.tr) parts.push(r.tr); const b = r.k >= kd ? r.bk : r.b15; if (b) parts.push(b); continue }
+        try {
+          if (r.b15) for (const e of JSON.parse("[" + r.b15 + "]")) { const q = Math.floor(e[1] / step); if (lastB[e[0]] !== q) { lastB[e[0]] = q; parts.push(JSON.stringify(e)) } }
+          if (r.tr) for (const e of JSON.parse("[" + r.tr + "]")) {
+            const key = Math.floor(e[1] / step) + "|" + e[4] + "|" + e[2], g = agg.get(key);
+            if (g) { if (e[1] > g[1]) g[1] = e[1]; g[3] += e[3] } else agg.set(key, ["T", e[1], e[2], e[3], e[4]]) }
+        } catch (err) {}
       }
-      const c = this.cur;
-      if (c) { if (c.tr.length) parts.push(c.tr.join(",")); const b = c.k >= kd ? c.bk : c.b15; if (b.length) parts.push(b.join(",")) }
+      if (agg) for (const g of agg.values()) { g[3] = +g[3].toFixed(5); parts.push(JSON.stringify(g)) }
+      if (c && c.k >= k0 && c.k <= k1) { if (c.tr.length) parts.push(c.tr.join(",")); const b = c.k >= kd ? c.bk : c.b15; if (b.length) parts.push(b.join(",")) }
       return new Response('{"now":' + now + ',"coin":' + JSON.stringify(this.coin) + ',"ev":[' + parts.join(",") + "]}", { headers: H });
     }
     const r = [...this.sql.exec("SELECT MIN(k) a, MAX(k) b, COUNT(*) n FROM m")][0] || {};
