@@ -25,7 +25,7 @@ function drawPart4(R){
 }
 function drawPart5(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine}=R;
-  const slot=SLOTS.find(s=>s>=span/(PW/10))||300000,vslot=(+$("vbar").value*1000)||SLOTS.find(s=>s>=span/(PW/4))||300000;
+  const slot=SLOTS.find(s=>s>=span/(PW/10))||300000,vslot=(+$("vbar").value*1000)||VSLOTS.find(s=>s>=span/(PW/4))||14400000;
   if((GR.ver!==S.trVer&&now-GR.at>80)||slot!==GR.slot||vslot!==GR.vslot){regroup(slot,vslot,now-win-60000);GR.at=now}
   if(!fpMode){
     const minb=+$("minb").value||0,bs=+$("bsize").value,style=$("bstyle").value;
