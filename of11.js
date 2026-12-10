@@ -54,21 +54,31 @@ function handleMsg(kind,m,t){
 }
 
 /* ---- gerçek geçmiş + kayıtlı oturum ---- */
-const INFO_URL="https://api.hyperliquid.xyz/info",HIST_MS=4*3600*1000,SAVE_MS=30*60*1000;
+const INFO_URL="https://api.hyperliquid.xyz/info",SAVE_MS=30*60*1000;
+// geçmiş süresi Ayarlar → Piyasa → Geçmiş ile seçilir (4 sa / 24 sa / 3 gün)
+let HIST_MS=4*3600*1000;
 let liveQ=[],histCandles=null,restored,histTimer=null,cloud=null;
-// mum geçmişi: son 4 saat; oturum profili daha eskiden başlıyorsa oradan (en çok 25 saat)
-function histFrom(now){return Math.max(now-25*3600000,Math.min(now-HIST_MS,sessStart(now)))}
+// mum geçmişi: seçilen süre; oturum profili daha eskiden başlıyorsa oradan (en çok 25 saat ya da seçilen süre)
+function histFrom(now){return Math.max(now-Math.max(25*3600000,HIST_MS),Math.min(now-HIST_MS,sessStart(now)))}
 function candleReq(coin){const now=Date.now();return {type:"candleSnapshot",req:{coin,interval:"1m",startTime:histFrom(now),endTime:now}}}
 /* ---- 7/24 bulut kaydedici (Cloudflare): telefon kapalıyken de kaydedilen order flow ---- */
 const REC_DEF="",DETAIL_MS=25*60000;
 function recUrl(){let u="";try{u=localStorage.getItem("of_rec")||""}catch(e){}u=(u||REC_DEF).trim().replace(/\/+$/,"");return /^https:\/\/[^\s]+$/.test(u)?u:""}
+// parça parça çekilir: son 4 sa 15 sn'lik defterle, 4–24 sa 1 dk, daha eskisi 2 dk (işlemler fiyat başına toplanmış)
 function loadCloud(coin){
   const u=recUrl();if(!u)return Promise.resolve(null);
-  const now=Date.now(),from=now-HIST_MS;
-  return Promise.race([
-    fetch(u+"/ev?coin="+encodeURIComponent(coin)+"&from="+from+"&detail="+(now-DETAIL_MS)).then(r=>r.ok?r.json():null)
-      .then(d=>d&&Array.isArray(d.ev)&&d.ev.length?d.ev.filter(e=>Array.isArray(e)&&e[1]>=from).sort((a,b)=>a[1]-b[1]):null).catch(()=>null),
-    new Promise(res=>setTimeout(()=>res(null),9000))]);
+  const now=Date.now(),H=3600000,A=t=>Math.floor(t/120000)*120000,f=A(now-HIST_MS),b4=Math.max(f,A(now-4*H)),b24=Math.max(f,A(now-24*H));
+  const segs=[[b4,now+60000,0]];
+  for(let e=b4;e>b24;){const s=Math.max(b24,e-10*H);segs.push([s,e,60000]);e=s}
+  for(let e=b24;e>f;){const s=Math.max(f,e-24*H);segs.push([s,e,120000]);e=s}
+  const one=([s,e,st],i)=>Promise.race([
+    fetch(u+"/ev?coin="+encodeURIComponent(coin)+"&from="+s+"&to="+e+"&detail="+(now-DETAIL_MS)+(st?"&step="+st:"")).then(r=>r.ok?r.json():null)
+      .then(d=>d&&Array.isArray(d.ev)?d.ev.filter(x=>Array.isArray(x)&&x[1]>=s&&x[1]<e):null).catch(()=>null),
+    new Promise(res=>setTimeout(()=>res(null),i?30000:9000))]);
+  return Promise.all(segs.map(one)).then(L=>{
+    if(!L[0])return null;
+    const ev=[];for(const p of L)if(p)for(const x of p)ev.push(x);
+    return ev.length?ev.sort((a,b)=>a[1]-b[1]):null});
 }
 function tryReady(){
   if(S.ready||S.mode!=="live"||histCandles==null||restored===undefined||cloud===undefined)return;
