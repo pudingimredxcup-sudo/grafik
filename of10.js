@@ -7,12 +7,12 @@ function drawPart10(R){
   const k0=Math.floor(t0/vslot),k1=Math.floor(now/vslot);let vmax=0,vb=0,vs=0;const vals=[];
   for(let k=k0;k<=k1;k++){const e=GR.vb.get(k);if(e){vmax=Math.max(vmax,e.b+e.s);vb+=e.b;vs+=e.s;vals.push(e.b+e.s)}}
   // geçmiş mum hacmi, çubuk süresine göre ölçeklenir (yön bilinmediği için gri)
-  const hb=[];for(let c=c0;c<c1;c++){const k=S.cols[c];if(!k.hist||k.t<t0)continue;const hv=k.v*(vslot/60000);hb.push([k,hv]);vals.push(hv);vmax=Math.max(vmax,hv)}
+  const hb=[];for(let c=c0;c<c1;c++){const k=S.cols[c];if(!k.hist||k.t<t0)continue;const hv=k.v*(vslot/(k.st||60000));hb.push([k,hv]);vals.push(hv);vmax=Math.max(vmax,hv)}
   if(vmax>0){
     vals.sort((a,b)=>a-b);
     const p90=vals[Math.floor(vals.length*0.9)]||vmax,top=niceStep(Math.min(vmax,Math.max(p90*1.6,vmax*0.25))),sc=vhMax/top,clipTop=vbBase-vhMax;
     ctx.fillStyle="rgba(255,255,255,.07)";ctx.fillRect(0,Math.round(vbBase-top*sc),PW,1);ctx.fillRect(0,Math.round(vbBase-top*sc/2),PW,1);
-    for(const [k,hv] of hb){const xa=Math.max(0,x(k.t-60000)),xb=Math.min(PW,x(k.t)),w=Math.max(1.5,xb-xa-1);if(xb<0)continue;
+    for(const [k,hv] of hb){const xa=Math.max(0,x(k.t-(k.st||60000))),xb=Math.min(PW,x(k.t)),w=Math.max(1.5,xb-xa-1);if(xb<0)continue;
       const h=Math.min(vhMax,hv*sc);ctx.fillStyle="rgba(150,162,185,.6)";ctx.fillRect(xa,vbBase-h,w,h)}
     for(let k=k0;k<=k1;k++){const e=GR.vb.get(k);if(!e)continue;
       const xa=x(k*vslot),xb=Math.min(PW,x((k+1)*vslot)),w=Math.max(1.5,xb-xa-1);if(xb<0)continue;
@@ -51,12 +51,12 @@ function drawPart11(R){
 }
 function drawPart12(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot,gx,gy,gw,tg,tags,dx,vy,vbBase,vhMax,k0,k1,vmax,vb,vs,vals,hb,cy0,ti1}=R;
-  const tstep=[1,2,5,10,15,30,60,120,300,600].map(s=>s*1000).find(s=>s/span*PW>=72)||1800000;
+  const tstep=[1,2,5,10,15,30,60,120,300,600,1800,3600,7200,10800,21600,43200].map(s=>s*1000).find(s=>s/span*PW>=72)||86400000,tzo=-new Date().getTimezoneOffset()*60000;
   ctx.font="10px system-ui";ctx.textAlign="center";
-  for(let tt=Math.ceil(t0/tstep)*tstep;tt<=now;tt+=tstep){
+  for(let tt=Math.ceil((t0+tzo)/tstep)*tstep-tzo;tt<=now;tt+=tstep){
     const X=x(tt);if(X<22||X>PW-22)continue;
     ctx.fillStyle="rgba(255,255,255,.04)";ctx.fillRect(Math.round(X),0,1,H-TA);
-    ctx.fillStyle="#7d8898";ctx.fillText(hhmmss(tt),X,H-4);
+    ctx.fillStyle="#7d8898";const dd=new Date(tt);ctx.fillText(tstep>=86400000?dd.getDate()+"."+String(dd.getMonth()+1).padStart(2,"0"):tstep>=3600000?hhmmss(tt).slice(0,5):hhmmss(tt),X,H-4);
   }
   if(RP.on&&!RP.drag){$("rseek").value=Math.round((RP.clock-RP.t0)/Math.max(1,RP.t1-RP.t0)*1000);$("rtime").textContent=hhmmss(RP.clock)}
   Object.assign(R,{tstep});
