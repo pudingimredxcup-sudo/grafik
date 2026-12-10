@@ -32,7 +32,7 @@ function drawPrep(R){
   const ease=1-Math.pow(0.85,dt/16.7);
   if(S.autoZoom){
     const want=Math.max(22,((pmax-pmin)/2)/tick*1.3+8);
-    S.half+=(Math.min(HALF-10,want)-S.half)*ease*0.6;S.target=(pmax+pmin)/2;
+    S.half+=(Math.min(HMAX,want)-S.half)*ease*0.6;S.target=(pmax+pmin)/2;
   }else if(S.autoCenter){if(Math.abs(lastPx-S.target)>S.half*tick*0.35)S.target=lastPx}
   if(S.autoCenter||S.autoZoom)S.center+=(S.target-S.center)*ease;
   const center=S.center,half=S.half,rowH=HH/(2*half);S.rowH=rowH;
@@ -45,10 +45,10 @@ function drawPart1(R){
   ctx.save();ctx.beginPath();ctx.rect(0,0,PW,HH);ctx.clip();
   // ---- ısı haritası (footprint modunda arka plan sade) ----
   if(!fpMode){
-    if(HM.dirty||HM.ver!==S.colVer||vTop>HM.top-tick||vBot<HM.top-(HM.n-2)*tick||half<HM.half*0.55||half>HM.half*1.5)buildHeat(t0,center,half,tick);
+    if(HM.dirty||HM.ver!==S.colVer||vTop>HM.top-tick||vBot<HM.top-(HM.n-2)*(HM.rs||1)*tick||half<HM.half*0.55||half>HM.half*1.5)buildHeat(t0,center,half,tick);
     if(HM.w>0){
       ctx.imageSmoothingEnabled=false;
-      const yImg=y(HM.top)-rowH/2,hImg=HM.n*rowH,xA=x(HM.tA),xB=x(HM.tB);
+      const yImg=y(HM.top)-rowH/2,hImg=HM.n*(HM.rs||1)*rowH,xA=x(HM.tA),xB=x(HM.tB);
       ctx.drawImage(HM.cv,0,0,HM.w,HM.n,xA,yImg,xB-xA,hImg);
       const lc=S.cols[S.cols.length-1];
       if(xB<PW&&lc&&lc.d)ctx.drawImage(HM.cv,HM.w-1,0,1,HM.n,xB,yImg,PW-xB,hImg);
