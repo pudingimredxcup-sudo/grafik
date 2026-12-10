@@ -36,12 +36,29 @@ function capture(t){
   const W=S.vw;let vw=null;
   if(W.v>0){const m=W.pv/W.v;vw={m,sd:Math.sqrt(Math.max(0,W.p2/W.v-m*m))}}
   S.vwNow=vw;
-  S.cols.push({t,base:S.curBase,d:S.cur,bb:S.bb,ba:S.ba,va:S.va,vw});
+  S.cols.push({t,base:S.curBase,d:S.cur,bb:S.bb,ba:S.ba,va:S.va,vw,vb:S.cB||0,vs:S.cS||0,st:S.capSt||SAMPLE});S.cB=0;S.cS=0;
   if(S.firstT==null)S.firstT=t;
-  while(S.cols.length>MAXCOL){const i=S.cols.findIndex(c=>!c.hist);S.cols.splice(i<0?0:i,1)}
+  if(S.cols.length>(S.thinAt||MAXCOL))thinCols(t);
   S.colVer++;
   if(S.colVer%4===0)updateBigThr();
   detectBreakouts(t);
+}
+// eski sütunlar yaşlandıkça seyreltilir (silinmez): 30 dk altı tam, 4 sa altı 15 sn, 24 sa altı 1 dk, sonrası 2 dk; hacim birleşen sütuna eklenir
+const COLCAP=10000;
+function thinCols(now){
+  const out=[];let pk=null;
+  for(const k of S.cols){
+    const age=now-k.t,a=age<1800000?0:age<14400000?15000:age<86400000?60000:120000,s=k.hist?(a>60000?a:0):a;
+    const key=s?(k.hist?"h":"c")+s+"_"+Math.floor(k.t/s):null,L=out[out.length-1];
+    if(key&&L&&pk===key){
+      if(k.hist){k.hi=Math.max(k.hi,L.hi);k.lo=Math.min(k.lo,L.lo);k.v+=L.v;k.st=s}
+      else{k.vb=(k.vb||0)+(L.vb||0);k.vs=(k.vs||0)+(L.vs||0);k.st=Math.max(k.st||SAMPLE,s)}
+      out[out.length-1]=k;
+    }else{if(s&&!k.hist)k.st=Math.max(k.st||SAMPLE,s);out.push(k)}
+    pk=key;
+  }
+  if(out.length>COLCAP)out.splice(0,out.length-COLCAP);
+  S.cols=out;S.thinAt=out.length+600;S.colVer++;HM.dirty=true;GR.ver=-1;
 }
 // gerçek geçmiş: Hyperliquid 1 dk mumları (alış/satış ayrımı ve defter yok; fiyat yolu + hacim + seviyeler)
 function addHist(c,profOnly){
@@ -61,13 +78,15 @@ function addHist(c,profOnly){
 // "cut" öncesi 15 sn'de bir sütun (saatlerce geçmiş hızlı yüklensin), sonrası yarım saniyede bir
 function simulate(evs,cut){
   let nc=null;cut=cut||0;
-  for(const e of evs){if(nc==null)nc=e[1];while(nc<=e[1]){capture(nc);nc+=nc<cut?15000:SAMPLE}applyEv(e)}
+  const now=Date.now(),cs=t=>t>=cut?SAMPLE:now-t<14400000?15000:now-t<86400000?60000:120000;
+  for(const e of evs){if(nc==null)nc=e[1];if(e[1]-nc>300000)nc=e[1];while(nc<=e[1]){const s=cs(nc);S.capSt=s;capture(nc);nc+=s}applyEv(e)}
+  S.capSt=SAMPLE;
   if(nc!=null)capture(nc);
 }
 function onTrade(t,px,sz,buy){
   recPush(["T",t,px,+sz.toFixed(5),buy?1:0]);
   S.cvd+=buy?sz:-sz;
-  S.trades.push({t,px,sz,buy,c:S.cvd});S.count++;S.last=px;S.lastBuy=buy;S.trVer++;
+  S.trades.push({t,px,sz,buy,c:S.cvd});if(buy)S.cB=(S.cB||0)+sz;else S.cS=(S.cS||0)+sz;S.count++;S.last=px;S.lastBuy=buy;S.trVer++;
   if(sessRoll(t)){S.vw.pv+=px*sz;S.vw.v+=sz;S.vw.p2+=px*px*sz;
   if(S.tick){const k=Math.round(px/S.tick);let e=S.prof.get(k);if(!e){e={b:0,s:0};S.prof.set(k,e)}if(buy)e.b+=sz;else e.s+=sz}}
   if(S.trades.length%400===0){const lim=t-TRADE_KEEP;const n=lowerBound(S.trades,lim);if(n)S.trades.splice(0,n)}
