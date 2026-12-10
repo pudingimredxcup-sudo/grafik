@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const WS_URL="wss://api.hyperliquid.xyz/ws";
-const HALF=300,NROW=2*HALF+1,SAMPLE=500,MAXCOL=4000,TRADE_KEEP=65*60*1000,REC_KEEP=90*60*1000;
+const HALF=300,NROW=2*HALF+1,SAMPLE=500,MAXCOL=4000,TRADE_KEEP=250*60*1000,REC_KEEP=90*60*1000;
 const BUY=[38,214,106],SELL=[255,66,88],NEUT=[206,210,220];
 // her öğenin kendine ait rengi: palet mavi/altın, baloncuk yeşil/kırmızı/gri, POC macenta, VA lavanta, VWAP beyaz
 const POC_C="#ff3edb",VA_C="#b9a2ff",VA_FILL="rgba(185,162,255,.09)",VW_C="#ffffff";
