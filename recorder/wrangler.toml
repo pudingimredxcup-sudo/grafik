@@ -1,0 +1,17 @@
+name = "xyzflow-rec"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+COINS = "xyz:XYZ100"
+
+[[durable_objects.bindings]]
+name = "REC"
+class_name = "Recorder"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Recorder"]
+
+[triggers]
+crons = ["* * * * *"]
