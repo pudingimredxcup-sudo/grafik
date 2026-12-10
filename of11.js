@@ -15,17 +15,17 @@ function stats(){
 }
 
 /* ================= canlı bağlantı (Hyperliquid) ================= */
-let wsF=null,wsC=null,userStop=true,retryT=null,pingT=null;
+let wsF=null,wsC=null,userStop=true,retryT=null,pingT=null,LG=0,lastRx=0;
 function closeAll(){
-  for(const w of [wsF,wsC])if(w){w.onclose=null;w.onerror=null;try{w.close()}catch(e){}}
-  wsF=wsC=null;clearTimeout(retryT);clearInterval(pingT);
+  for(const w of [wsF,wsC])if(w){w.onclose=null;w.onerror=null;w.onmessage=null;try{w.close()}catch(e){}}
+  wsF=wsC=null;clearTimeout(retryT);clearInterval(pingT);try{BN.gen++;clearInterval(BN.emitT);clearTimeout(BN.failT)}catch(e){}
 }
 function openWs(subs,kind,posts){
   const w=new WebSocket(WS_URL);
   w.onopen=()=>{for(const s of subs)w.send(JSON.stringify({method:"subscribe",subscription:s}));
     for(const p of posts||[])try{w.send(JSON.stringify(p))}catch(e){}};
   w.onmessage=ev=>{
-    let m;try{m=JSON.parse(ev.data)}catch(e){return}
+    lastRx=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.channel==="error"){setStatus("Hata: "+JSON.stringify(m.data),"err");return}
     if(m.channel==="post"){
       const r=m.data&&m.data.response,pl=r&&r.payload,arr=pl&&(Array.isArray(pl)?pl:pl.data);
@@ -49,7 +49,7 @@ function handleMsg(kind,m,t){
     if(S.mode==="live")setStatus("Canlı: "+srcLabel()+(S.histInfo?" · "+S.histInfo:""),"live");
   }else if(m.channel==="trades"&&Array.isArray(m.data)){
     const arr=m.data.slice().sort((p,q)=>p.time-q.time);
-    for(const tr of arr)if(!(tr.time<=S.skipT))onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");
+    const mid=S.bb!=null?(S.bb+S.ba)/2:null;for(const tr of arr)if(!(tr.time<=S.skipT)&&!(mid&&Math.abs(+tr.px/mid-1)>0.05))onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");
   }
 }
 
