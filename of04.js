@@ -16,8 +16,8 @@ function thresholds(c0,c1,center,half,tick){
 function buildHeat(t0,center,half,tick){
   let c0=Math.max(0,lowerBound(S.cols,t0)-1);const c1=S.cols.length;
   while(c0<c1&&!S.cols[c0].d)c0++;
-  const margin=Math.ceil(half*0.6)+4,top=Math.round(center/tick+half+margin)*tick,n=Math.min(NROW,Math.ceil(2*(half+margin))+1);
-  HM.top=top;HM.n=n;HM.half=half;HM.ver=S.colVer;HM.dirty=false;
+  const margin=Math.ceil(half*0.6)+4,top=Math.round(center/tick+half+margin)*tick,nn=Math.ceil(2*(half+margin))+1,rs=Math.max(1,Math.ceil(nn/NROW)),n=Math.ceil(nn/rs);
+  HM.top=top;HM.n=n;HM.rs=rs;HM.half=half;HM.ver=S.colVer;HM.dirty=false;
   if(c0>=c1){HM.w=0;return}
   const tA=S.cols[c0].t,tB=S.cols[c1-1].t+SAMPLE,w=Math.max(1,Math.min(1000,Math.ceil((tB-tA)/SAMPLE))),dtc=(tB-tA)/w,gap=Math.max(SAMPLE*3,dtc*1.5);
   thresholds(c0,c1,center,half,tick);
@@ -26,10 +26,10 @@ function buildHeat(t0,center,half,tick){
   let j=c0;const PF=new Float32Array(n),sm=dtc<=SAMPLE*2;
   for(let xi=0;xi<w;xi++){
     const ti=tA+(xi+0.5)*dtc;while(j<c1-1&&S.cols[j+1].t<=ti)j++;
-    const col=S.cols[j],d=(col.d&&ti-col.t<=gap)?col.d:null,o=d?Math.round((top-col.base)/tick)+HALF:0;
+    const col=S.cols[j],d=(col.d&&ti-col.t<=Math.max(gap,(col.st||0)*1.5))?col.d:null,o=d?Math.round((top-col.base)/tick)+HALF:0;
     for(let r=0;r<n;r++){
-      const p=(r*w+xi)*4,i=o-r;let R=BG[0],G=BG[1],B=BG[2];
-      if(d&&i>=0&&i<NROW){const v=d[i];
+      const p=(r*w+xi)*4,i=o-r*rs;let R=BG[0],G=BG[1],B=BG[2];
+      if(d&&i>=0&&i<NROW){let v=d[i];for(let q=1;q<rs;q++){const u=d[i-q];if(u!==undefined&&Math.abs(u)>Math.abs(v))v=u}
         if(v!==0){const a=v<0?-v:v;
           // alt kesimin (varsayılan: ortanca) altı koyu mavi tonlarda kalır; yalnızca ortalamanın belirgin üstü parlar
           let f=a<=lo?0.01+0.07*(a/lo):0.12+0.88*Math.pow(Math.min(1,Math.log(a/lo)/lr),0.85);
@@ -44,7 +44,7 @@ function buildHeat(t0,center,half,tick){
 
 /* ================= baloncuk / hacim / footprint gruplama ================= */
 const GR={ver:-1,slot:0,vslot:0,at:0,list:[],vb:new Map(),ref:null};
-const SLOTS=[250,500,1000,2000,3000,5000,10000,15000,30000,60000,120000,300000];
+const SLOTS=[250,500,1000,2000,3000,5000,10000,15000,30000,60000,120000,300000],VSLOTS=SLOTS.concat([600000,1800000,3600000,7200000,14400000]),HMAX=1500;
 function regroup(slot,vslot,tMin){
   const m=new Map(),vb=new Map(),tick=S.tick;
   for(let i=S.trades.length-1;i>=0;i--){
@@ -55,6 +55,10 @@ function regroup(slot,vslot,tMin){
     const vk=Math.floor(tr.t/vslot);let e=vb.get(vk);if(!e){e={b:0,s:0};vb.set(vk,e)}
     if(tr.buy)e.b+=tr.sz;else e.s+=tr.sz;
   }
+  // işlemleri silinmiş eski bölüm: sütunlara yazılmış alış/satış hacmi
+  const tr0=S.trades.length?S.trades[0].t:Infinity;
+  for(let c=lowerBound(S.cols,tMin);c<S.cols.length;c++){const k=S.cols[c];if(k.t>=tr0)break;if(k.hist||!(k.vb||k.vs))continue;
+    const vk=Math.floor(k.t/vslot);let e=vb.get(vk);if(!e){e={b:0,s:0};vb.set(vk,e)}e.b+=k.vb;e.s+=k.vs}
   const list=[...m.values()].filter(g=>g.v>0);
   for(const g of list)g.t=g.ts/g.v;
   // referans: grupların %85'lik değeri → sıradan işlemler küçük, yalnızca öne çıkanlar büyük baloncuk
