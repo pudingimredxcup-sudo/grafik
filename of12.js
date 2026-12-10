@@ -13,6 +13,7 @@ function openLive(reset){
     S=freshState();resetView();REC={coin,start:Date.now(),ev:[]};
     S.ready=false;liveQ=[];histCandles=null;restored=undefined;
     loadSaved(coin).then(r=>{restored=r||null;tryReady()});
+    cloud=bn?null:undefined;if(!bn)loadCloud(coin).then(r=>{cloud=r;tryReady()});
     // geçmiş: önce websocket üzerinden, ayrıca HTTP ile de denenir; 7 sn içinde gelmezse geçmişsiz başlar
     if(bn)bnHist();else fetch(INFO_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(candleReq(coin))})
       .then(r=>r.json()).then(a=>{if(Array.isArray(a)&&histCandles==null){histCandles=a;tryReady()}}).catch(()=>{});
@@ -68,7 +69,7 @@ function demoStep(t,dt){
 }
 function startDemo(){
   exitReplay(true);userStop=true;closeAll();if(demoT)clearInterval(demoT);
-  S=freshState();S.mode="demo";resetView();REC={coin:"DEMO",start:Date.now(),ev:[]};
+  S=freshState();S.mode="demo";resetView();sessInit(Date.now()-200000);REC={coin:"DEMO",start:Date.now(),ev:[]};
   DM={mid:SYM[SYMB].demoMid,sc:SYM[SYMB].demoSc,vel:0,book:new Map(),pbb:null,pba:null};
   const now=Date.now();
   SILENT=true;
