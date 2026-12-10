@@ -1,4 +1,20 @@
 "use strict";
+// kontrat karşılığı: US100 1 NQ = 20 endeks birimi (MNQ = 2), altın 1 GC = 100 ons (MGC = 10)
+function cEq(v){if(!(v>0)||!isFinite(v))return "";const g=SYMB==="XAUUSD",n=v/(g?100:20),m=v/(g?10:2),r=x=>+x.toFixed(x>=10?0:x>=1?1:2);
+  return n>=1?"≈"+r(n)+(g?" GC":" NQ"):"≈"+r(m)+(g?" MGC":" MNQ")}
+// oturum profili: hacim profili + VWAP seçilen oturumun başından itibaren
+function tzOff(z,t){const p=new Intl.DateTimeFormat("en-US",{timeZone:z,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(t));
+  const g=k=>+p.find(x=>x.type===k).value;return Date.UTC(g("year"),g("month")-1,g("day"),g("hour"),g("minute"),g("second"))-Math.floor(t/1000)*1000}
+function lastAt(z,h,m,t){const off=tzOff(z,t),d=new Date(t+off);let c=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),h,m)-off;if(c>t)c-=86400000;return c}
+const PSES={day:["America/New_York",18,0,"Günlük (NY 18:00)"],ny:["America/New_York",9,30,"NY seansı"],ldn:["Europe/London",8,0,"Londra seansı"]};
+function sessStart(t){const s=PSES[$("pstart").value];return s?lastAt(s[0],s[1],s[2],t):-Infinity}
+function sessInit(t){S.ps=sessStart(t);S.psN=isFinite(S.ps)?S.ps+86400000:Infinity}
+// oturum değiştiyse profil/VWAP sıfırlanır; bu işlem/mum oturuma dahil mi
+function sessRoll(t){
+  if(S.ps==null)return true;
+  if(t>=S.psN){const s=sessStart(t);if(s>S.ps){S.ps=s;S.prof=new Map();S.profH=new Map();S.vw={pv:0,v:0,p2:0};S.va=null}S.psN=Math.max(S.psN+3600000,s+86400000)}
+  return t>=S.ps;
+}
 function computeVA(){
   if(!S.prof.size&&!S.profH.size)return null;
   let kMin=Infinity,kMax=-Infinity;
@@ -28,11 +44,13 @@ function capture(t){
   detectBreakouts(t);
 }
 // gerçek geçmiş: Hyperliquid 1 dk mumları (alış/satış ayrımı ve defter yok; fiyat yolu + hacim + seviyeler)
-function addHist(c){
+function addHist(c,profOnly){
   const t=S.tick;if(!t||!(c.v>=0))return;
+  if(!sessRoll(c.t)){if(profOnly)return}else{
   const k0=Math.round(c.l/t),k1=Math.round(c.h/t),n=Math.max(1,k1-k0+1),per=c.v/n;
   for(let k=k0;k<=k1;k++)S.profH.set(k,(S.profH.get(k)||0)+per);
-  const tp=(c.h+c.l+c.c)/3;S.vw.pv+=tp*c.v;S.vw.v+=c.v;S.vw.p2+=tp*tp*c.v;
+  const tp=(c.h+c.l+c.c)/3;S.vw.pv+=tp*c.v;S.vw.v+=c.v;S.vw.p2+=tp*tp*c.v;}
+  if(profOnly)return;
   S.va=computeVA();
   const W=S.vw,m=W.v>0?W.pv/W.v:c.c,vw=W.v>0?{m,sd:Math.sqrt(Math.max(0,W.p2/W.v-m*m))}:null;S.vwNow=vw;
   S.cols.push({t:c.T,hist:true,d:null,bb:null,ba:null,px:c.c,hi:c.h,lo:c.l,v:c.v,va:S.va,vw});
@@ -40,18 +58,18 @@ function addHist(c){
   S.last=c.c;S.prevPx=c.c;S.colVer++;
 }
 // kaydedilmiş olayları sırayla, yarım saniyelik yakalamalarla işler
-function simulate(evs){
-  let nc=null;
-  for(const e of evs){if(nc==null)nc=e[1];while(nc<=e[1]){capture(nc);nc+=SAMPLE}applyEv(e)}
+// "cut" öncesi 15 sn'de bir sütun (saatlerce geçmiş hızlı yüklensin), sonrası yarım saniyede bir
+function simulate(evs,cut){
+  let nc=null;cut=cut||0;
+  for(const e of evs){if(nc==null)nc=e[1];while(nc<=e[1]){capture(nc);nc+=nc<cut?15000:SAMPLE}applyEv(e)}
   if(nc!=null)capture(nc);
 }
 function onTrade(t,px,sz,buy){
   recPush(["T",t,px,+sz.toFixed(5),buy?1:0]);
   S.cvd+=buy?sz:-sz;
   S.trades.push({t,px,sz,buy,c:S.cvd});S.count++;S.last=px;S.lastBuy=buy;S.trVer++;
-  S.vw.pv+=px*sz;S.vw.v+=sz;S.vw.p2+=px*px*sz;
-  S.sizes.push(sz);if(S.sizes.length>4000)S.sizes.splice(0,1000);
-  if(S.tick){const k=Math.round(px/S.tick);let e=S.prof.get(k);if(!e){e={b:0,s:0};S.prof.set(k,e)}if(buy)e.b+=sz;else e.s+=sz}
+  if(sessRoll(t)){S.vw.pv+=px*sz;S.vw.v+=sz;S.vw.p2+=px*px*sz;
+  if(S.tick){const k=Math.round(px/S.tick);let e=S.prof.get(k);if(!e){e={b:0,s:0};S.prof.set(k,e)}if(buy)e.b+=sz;else e.s+=sz}}
   if(S.trades.length%400===0){const lim=t-TRADE_KEEP;const n=lowerBound(S.trades,lim);if(n)S.trades.splice(0,n)}
   // aynı milisaniyede aynı yönlü dolumlar tek emir sayılır (büyük işlem alarmı için)
   const G=S.grp;
@@ -71,9 +89,11 @@ function updateBigThr(){
 function throttled(key,t,ms){const l=S.throttle.get(key);if(l!=null&&t-l<ms)return true;S.throttle.set(key,t);return false}
 function flushBig(){
   const G=S.grp;S.grp=null;if(!G)return;
+  // eşik yüzdeliği tek tek dolumlardan değil, gruplanmış emirlerden hesaplanır (alarmla aynı ölçü)
+  S.sizes.push(G.sz);if(S.sizes.length>4000)S.sizes.splice(0,1000);
   const thr=bigThr();
   if(G.sz>=thr&&$("aBig").checked)pushEvent({t:G.t,px:G.pv/G.sz,type:"big",dir:G.buy?1:-1,
-    text:(G.buy?"Büyük ALIŞ ":"Büyük SATIŞ ")+fmt(G.sz),short:fmt(G.sz)});
+    text:(G.buy?"Büyük ALIŞ ":"Büyük SATIŞ ")+fmt(G.sz)+" ("+cEq(G.sz)+")",short:fmt(G.sz)});
 }
 function detectWalls(t){
   if(!$("aWall").checked&&!$("aBO").checked)return;
