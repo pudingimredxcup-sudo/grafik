@@ -31,7 +31,7 @@ function drawPart10(R){
 }
 function drawPart11(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot,gx,gy,gw,tg,tags,dx,vy,vbBase,vhMax,k0,k1,vmax,vb,vs,vals,hb}=R;
-  const cy0=vy+VH,ti1=S.trades.length;
+  const cy0=vy+VH,ti1=R.pan?Math.min(S.trades.length,lowerBound(S.trades,now+1)):S.trades.length;
   if(ti1-ti0>1){
     const base=ti0>0?S.trades[ti0-1].c:0;let mn=0,mxv=0;
     for(let i=ti0;i<ti1;i++){const v=S.trades[i].c-base;if(v<mn)mn=v;if(v>mxv)mxv=v}
