@@ -44,8 +44,8 @@ function drawPrep(R){
 function drawPart1(R){
   let {dt,pan,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot}=R;
   ctx.save();ctx.beginPath();ctx.rect(0,0,PW,HH);ctx.clip();
-  // ---- ısı haritası (footprint modunda arka plan sade) ----
-  if(!fpMode){
+  // ---- ısı haritası: Ayarlar → Isı haritası açıksa (footprint modunda arka plan sade) ----
+  if(!fpMode&&$("heat").checked){
     if(HM.dirty||HM.ver!==S.colVer||vTop>HM.top-tick||vBot<HM.top-(HM.n-2)*(HM.rs||1)*tick||half<HM.half*0.55||half>HM.half*1.5||(pan?t0<HM.vA||now>HM.vB:HM.vB!==Infinity)){
       // geçmişe bakarken harita yalnızca görünen aralık (±yarım pencere) için çizilir, çözünürlük düşmesin
       if(pan){const a=t0-span*0.5,b=now+span*0.5,all=S.cols;S.cols=all.slice(Math.max(0,lowerBound(all,a)-1),Math.min(all.length,lowerBound(all,b)+1));try{buildHeat(a,center,half,tick)}finally{S.cols=all}HM.vA=a;HM.vB=b}
