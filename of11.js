@@ -62,12 +62,12 @@ let liveQ=[],histCandles=null,restored,histTimer=null,cloud=null;
 function histFrom(now){return Math.max(now-Math.max(25*3600000,HIST_MS),Math.min(now-HIST_MS,sessStart(now)))}
 function candleReq(coin){const now=Date.now();return {type:"candleSnapshot",req:{coin,interval:"1m",startTime:histFrom(now),endTime:now}}}
 /* ---- 7/24 bulut kaydedici (Cloudflare): telefon kapalıyken de kaydedilen order flow ---- */
-const REC_DEF="",DETAIL_MS=25*60000;
+const REC_DEF="https://xyzflow-rec.pudingimredxcup.workers.dev",DETAIL_MS=25*60000;
 function recUrl(){let u="";try{u=localStorage.getItem("of_rec")||""}catch(e){}u=(u||REC_DEF).trim().replace(/\/+$/,"");return /^https:\/\/[^\s]+$/.test(u)?u:""}
 // parça parça çekilir: son 4 sa 15 sn'lik defterle, 4–24 sa 1 dk, daha eskisi 2 dk (işlemler fiyat başına toplanmış)
 function loadCloud(coin){
   const u=recUrl();if(!u)return Promise.resolve(null);
-  const now=Date.now(),H=3600000,A=t=>Math.floor(t/120000)*120000,f=A(now-HIST_MS),b4=Math.max(f,A(now-4*H)),b24=Math.max(f,A(now-24*H));
+  const now=Date.now(),H=3600000,A=t=>Math.floor(t/120000)*120000,f=A(histFrom(now)),b4=Math.max(f,A(now-4*H)),b24=Math.max(f,A(now-24*H));
   const segs=[[b4,now+60000,0]];
   for(let e=b4;e>b24;){const s=Math.max(b24,e-10*H);segs.push([s,e,60000]);e=s}
   for(let e=b24;e>f;){const s=Math.max(f,e-24*H);segs.push([s,e,120000]);e=s}
