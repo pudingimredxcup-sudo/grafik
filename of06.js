@@ -14,20 +14,21 @@ function drawPrep(R){
   const DW=Math.round(portrait?Math.max(66,W*0.2):Math.min(170,W*0.15)),AX=52,PW=W-DW-AX;
   const TA=16,VH=Math.round(H*(portrait?0.13:0.17)),CH=Math.round(H*(portrait?0.08:0.1)),HH=H-VH-CH-TA;
   $("zoom").style.bottom=(VH+CH+TA+8)+"px";
-  const now=NOW(),win=(self.winSec?winSec():+$("win").value)*1000;
-  const span=Math.min(win,Math.max(15000,now-S.firstT)),t0=now-span;
+  // sağa-sola kaydırma: S.viewT doluysa ekranın sağ kenarı o andır (geçmişe bakış), boşsa canlı
+  const rnow=NOW(),pan=S.viewT!=null&&S.viewT<rnow,now=pan?S.viewT:rnow,win=(self.winSec?winSec():+$("win").value)*1000;
+  const span=Math.min(win,Math.max(15000,rnow-S.firstT)),t0=now-span;S.msPx=span/PW;
   const x=t=>PW-(now-t)/span*PW;
   const tick=S.tick,dec=decimals(tick);
   const lastPx=S.last!=null?S.last:(S.bb+S.ba)/2;
 
   // otomatik ölçek
-  const c0=Math.max(0,lowerBound(S.cols,t0)-1),c1=S.cols.length;
+  const c0=Math.max(0,lowerBound(S.cols,t0)-1),c1=pan?Math.min(S.cols.length,lowerBound(S.cols,now)+1):S.cols.length;
   let pmin=Infinity,pmax=-Infinity;
   for(let c=c0;c<c1;c++){const k=S.cols[c];
     if(k.hist){if(k.t<t0)continue;if(k.lo<pmin)pmin=k.lo;if(k.hi>pmax)pmax=k.hi}
     else{if(k.bb<pmin)pmin=k.bb;if(k.ba>pmax)pmax=k.ba}}
   const ti0=lowerBound(S.trades,t0);
-  for(let i=ti0;i<S.trades.length;i++){const p=S.trades[i].px;if(p<pmin)pmin=p;if(p>pmax)pmax=p}
+  for(let i=ti0;i<S.trades.length;i++){if(pan&&S.trades[i].t>now)break;const p=S.trades[i].px;if(p<pmin)pmin=p;if(p>pmax)pmax=p}
   if(S.center==null){S.center=lastPx;S.target=lastPx}
   const ease=1-Math.pow(0.85,dt/16.7);
   if(S.autoZoom){
@@ -38,14 +39,17 @@ function drawPrep(R){
   const center=S.center,half=S.half,rowH=HH/(2*half);S.rowH=rowH;
   const y=p=>HH/2-(p-center)/tick*rowH;
   const vTop=center+half*tick,vBot=center-half*tick;
-  Object.assign(R,{st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot});return true;
+  Object.assign(R,{rnow,pan,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot});return true;
 }
 function drawPart1(R){
-  let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot}=R;
+  let {dt,pan,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot}=R;
   ctx.save();ctx.beginPath();ctx.rect(0,0,PW,HH);ctx.clip();
   // ---- ısı haritası (footprint modunda arka plan sade) ----
   if(!fpMode){
-    if(HM.dirty||HM.ver!==S.colVer||vTop>HM.top-tick||vBot<HM.top-(HM.n-2)*(HM.rs||1)*tick||half<HM.half*0.55||half>HM.half*1.5)buildHeat(t0,center,half,tick);
+    if(HM.dirty||HM.ver!==S.colVer||vTop>HM.top-tick||vBot<HM.top-(HM.n-2)*(HM.rs||1)*tick||half<HM.half*0.55||half>HM.half*1.5||(pan?t0<HM.vA||now>HM.vB:HM.vB!==Infinity)){
+      // geçmişe bakarken harita yalnızca görünen aralık (±yarım pencere) için çizilir, çözünürlük düşmesin
+      if(pan){const a=t0-span*0.5,b=now+span*0.5,all=S.cols;S.cols=all.slice(Math.max(0,lowerBound(all,a)-1),Math.min(all.length,lowerBound(all,b)+1));try{buildHeat(a,center,half,tick)}finally{S.cols=all}HM.vA=a;HM.vB=b}
+      else{buildHeat(t0,center,half,tick);HM.vA=-Infinity;HM.vB=Infinity}}
     if(HM.w>0){
       ctx.imageSmoothingEnabled=false;
       const yImg=y(HM.top)-rowH/2,hImg=HM.n*(HM.rs||1)*rowH,xA=x(HM.tA),xB=x(HM.tB);
@@ -71,5 +75,7 @@ function drawPart1(R){
         ctx.fillStyle="rgba(255,66,88,.55)";ctx.fillRect(PW-wb-ws,yy,ws,h);
         ctx.fillStyle="rgba(170,180,200,.35)";ctx.fillRect(PW-wb-ws-wh,yy,wh,h);}}
   }
+  if(pan){const s="◀ "+hhmmss(now)+" · canlı için ◎";ctx.font="bold 11px system-ui";ctx.textAlign="right";const w=ctx.measureText(s).width+12;
+    ctx.fillStyle="rgba(10,16,30,.85)";ctx.fillRect(PW-w-6,6,w,20);ctx.fillStyle="#ffd646";ctx.fillText(s,PW-12,20)}
   Object.assign(R,{lstep});
 }
