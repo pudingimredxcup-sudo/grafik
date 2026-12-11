@@ -66,6 +66,7 @@ function draw(dt){
   if(!drawPrep(R))return;
   drawPart1(R);
   drawPart2(R);
+  if(self.drawLevels)drawLevels(R);
   drawPart3(R);
   drawPart4(R);
   drawPart5(R);
