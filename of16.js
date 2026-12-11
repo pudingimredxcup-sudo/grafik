@@ -3,9 +3,12 @@
    Tüm seviyeler yalnızca ekrandaki fiyat aralığındaysa çizilir; ekran dışındakiler kenara sabitlenmez. */
 const LVL={at:0,key:"",hvn:[],lvn:[],pd:[],pdKey:"",pdBusy:false,pdAt:0,pdFail:"",kAt:0,d0:0,sd:0,sdV:-1};
 const NYZ="America/New_York",WD=new Intl.DateTimeFormat("tr-TR",{weekday:"short",timeZone:NYZ});
+// Seviyeler grubuna "Absorption bölgeleri" ayarı (HVN/LVN satırının altına)
+(function(){const r=$("nodes")&&$("nodes").closest("label");if(r&&!$("absz")){const l=document.createElement("label");
+  l.innerHTML='<input id="absz" type="checkbox" checked> Absorption bölgeleri';r.after(l)}})();
 // yeni ayarlar telefonda saklanır
 (function(){
-  const ids=["heat","side","nodes","prevD"];
+  const ids=["heat","side","nodes","prevD","absz"];
   try{const o=JSON.parse(localStorage.getItem("of_ui2")||"{}");
     for(const id of ids){const el=$(id);if(!el||!(id in o))continue;
       if(el.type==="checkbox")el.checked=!!o[id];else if(el.querySelector('option[value="'+o[id]+'"]'))el.value=o[id]}}catch(e){}
@@ -80,6 +83,7 @@ function loadPrev(){
 /* ---- seviyelerin çizimi (grafik alanı içinde, kırpılmış) ---- */
 function drawLevels(R){
   const {PW,HH,y,vTop,vBot,dec}=R,pn=performance.now(),nodesOn=$("nodes").checked,nPd=+$("prevD").value||0;
+  if($("absz")&&$("absz").checked)drawZones(R);
   if(nodesOn&&(pn-LVL.at>4000||LVL.key!==SYMB+"|"+S.tick)){LVL.at=pn;LVL.key=SYMB+"|"+S.tick;try{calcNodes()}catch(e){LVL.hvn=[];LVL.lvn=[]}}
   const L=[],add=(p,col,w,dash,lab,al)=>{if(p>=vBot&&p<=vTop)L.push({p,col,w,dash,lab,al})};
   if(nPd&&S.mode==="live"&&!RP.on&&S.tick){
@@ -127,3 +131,74 @@ function drawSide(R){
   ctx.fillStyle=d1>=0?"#26d66a":"#ff4258";ctx.fillText((d1>=0?"+":"-")+fmt(d1),W-4,26);
   ctx.fillStyle="#7d8898";ctx.font="10px system-ui";ctx.fillText(rows.length?"delta":"delta · veri yok",W-4,HH-4);
 }
+/* ---- absorption bölgeleri: aynı fiyatta yoğun agresif işlem var ama fiyat geçemiyor ----
+   Tespit kuralı eskisiyle aynı (8 sn, fiyat tutunuyor, büyük işlem eşiğinin 3 katı ya da iceberg);
+   artık her zaman çalışır (bölgeler için), uyarı yalnızca Ayarlar → Absorption/Iceberg açıksa verilir. */
+detectAbsorption=function(t,px,sz,buy){
+  if(!S.tick)return;
+  const key=(buy?"a":"b")+Math.round(px/S.tick);
+  let w=S.abs.get(key);if(!w){w={list:[],sum:0};S.abs.set(key,w)}
+  w.list.push({t,sz});w.sum+=sz;
+  while(w.list.length&&w.list[0].t<t-8000){w.sum-=w.list[0].sz;w.list.shift()}
+  if(S.abs.size>400)for(const [k,v] of S.abs)if(!v.list.length||v.list[v.list.length-1].t<t-8000)S.abs.delete(k);
+  const big=bigThr();if(!isFinite(big))return;
+  const held=buy?S.ba===px:S.bb===px;
+  if(!held||t-w.list[0].t<1500)return;
+  let disp=0;const lv=S.fine&&(buy?S.fine.a:S.fine.b).find(l=>l.px===px);if(lv)disp=lv.sz;
+  const dm=Math.max(S.disp.get(key)||0,disp);S.disp.set(key,dm);
+  const ice=dm>0&&w.sum>=dm*2.2&&w.sum>=big;
+  if(!(w.sum>=big*3||ice))return;
+  absZone(t,px,buy?-1:1,w.list[0].t);
+  if($("aAbs").checked&&!throttled("abs"+key,t,20000))
+    pushEvent({t,px,type:"abs",dir:buy?-1:1,
+      text:(ice?"Iceberg ":"Absorption ")+(buy?"(satıcılar tuttu) ":"(alıcılar tuttu) ")+fmt(w.sum)+" @ "+px,short:ice?"ICE":"ABS"});
+};
+// dir 1: alıcılar satışı emdi (destek), -1: satıcılar alımı emdi (direnç); yakın tespitler tek bölgede birleşir
+function absZone(t,px,dir,ts){
+  const Z=S.zn||(S.zn=[]),tk=S.tick;
+  for(let i=Z.length-1;i>=0;i--){const z=Z[i];
+    if(z.dir!==dir||z.br!=null||t-z.t1>90000)continue;
+    if(px>=z.lo-2*tk&&px<=z.hi+2*tk&&Math.max(z.hi,px)-Math.min(z.lo,px)<=8*tk){
+      z.t1=Math.max(z.t1,t);z.lo=Math.min(z.lo,px);z.hi=Math.max(z.hi,px);z.dirty=true;return}}
+  Z.push({t0:ts,t1:t,lo:px,hi:px,dir,br:null,chk:t,dirty:true,v:0,bp:0,sAt:0});
+  if(Z.length>80)Z.splice(0,Z.length-80);
+}
+// kutu: absorption süresi; soluk uzantı: bölge kırılana kadar (destekte 2 tik altı, dirençte 2 tik üstü işlem)
+// etiket: bölgede işlem gören toplam hacim | alış yüzdesi. Dolgu baloncukların altında, çerçeve ve etiket üstünde.
+function drawZones(R){
+  const Z=S.zn;if(!Z||!Z.length)return;
+  const {PW,x,y,rowH,vTop,vBot,now,tick}=R,pn=performance.now(),m=2*tick;
+  if(pn-(LVL.zAt||0)>300){LVL.zAt=pn;const n=S.trades.length;
+    for(const z of Z){if(z.br!=null)continue;
+      for(let i=lowerBound(S.trades,Math.max(z.chk,z.t1));i<n;i++){const q=S.trades[i];if(z.dir>0?q.px<z.lo-m:q.px>z.hi+m){z.br=q.t;break}}
+      if(z.br==null&&n)z.chk=S.trades[n-1].t}}
+  for(const z of Z){z.g=null;
+    if(z.t0>now||z.lo-tick>vTop||z.hi+tick<vBot)continue;
+    const xa=x(z.t0),xb=Math.max(xa+4,x(Math.min(z.t1,now))),xe=z.br!=null?x(Math.min(z.br,now)):PW;
+    if(xa>PW||Math.max(xb,xe)<0)continue;
+    if(z.dirty&&pn-z.sAt>1000){z.sAt=pn;z.dirty=false;let v=0,b=0;
+      for(let i=lowerBound(S.trades,z.t0),n=S.trades.length;i<n;i++){const q=S.trades[i];if(q.t>z.t1)break;
+        if(q.px>=z.lo-tick/2&&q.px<=z.hi+tick/2){v+=q.sz;if(q.buy)b+=q.sz}}
+      z.v=v;z.bp=v?b/v*100:0}
+    const yt=y(z.hi)-rowH/2,h=Math.max(3,y(z.lo)+rowH/2-yt),col=z.dir>0?"38,214,106":"255,66,88";
+    if(xe>xb){ctx.fillStyle="rgba("+col+",.08)";ctx.fillRect(xb,yt,xe-xb,h)}
+    ctx.fillStyle="rgba("+col+",.22)";ctx.fillRect(xa,yt,xb-xa,h);
+    z.g=[xa,xb,yt,h,col];
+  }
+}
+function zoneTop(R){
+  const Z=S.zn;if(!Z||!Z.length)return;const {PW}=R,used=[];
+  ctx.save();ctx.font="bold 10px system-ui";ctx.textAlign="left";ctx.lineWidth=1.2;
+  for(let k=Z.length-1;k>=0;k--){const z=Z[k];if(!z.g)continue;const [xa,xb,yt,h,col]=z.g;
+    ctx.strokeStyle="rgba("+col+",.95)";ctx.strokeRect(Math.round(xa)+.5,Math.round(yt)+.5,Math.max(1,Math.round(xb-xa)-1),Math.max(1,Math.round(h)-1));
+    if(!(z.v>0))continue;
+    const s=fmt(z.v)+" | "+z.bp.toFixed(0)+"%",w=ctx.measureText(s).width+6,lx=Math.min(Math.max(2,xa),PW-w-2),
+      hit=q=>used.some(r=>lx<r[0]+r[2]&&lx+w>r[0]&&q<r[1]+13&&q+13>r[1]);
+    // önce kutunun üstü, doluysa altı; ikisi de doluysa etiket çizilmez
+    let ly=yt>16?yt-14:yt+h+1;if(hit(ly)){ly=yt+h+1;if(hit(ly))continue}used.push([lx,ly,w]);
+    ctx.fillStyle="rgba(6,10,20,.85)";ctx.fillRect(lx,ly,w,13);ctx.fillStyle="rgb("+col+")";ctx.fillText(s,lx+3,ly+10)}
+  ctx.restore();
+}
+// çerçeve ve etiketler baloncuk ve olay işaretlerinden sonra (hâlâ grafik alanı kırpması içinde) çizilir
+const _drawPart6=drawPart6;
+drawPart6=function(R){_drawPart6(R);if($("absz")&&$("absz").checked)zoneTop(R)};
