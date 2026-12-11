@@ -124,7 +124,7 @@ function drawSide(R){
   // son 1 dk delta (geçmişe bakarken görünen ana göre)
   const i1=R.pan?lowerBound(S.trades,now+1):S.trades.length;let d1=0;
   for(let i=Math.min(i1,lowerBound(S.trades,now-60000));i<i1;i++){const q=S.trades[i];d1+=q.buy?q.sz:-q.sz}
-  ctx.fillStyle="rgba(6,10,20,.93)";ctx.fillRect(dx,0,DW,31);ctx.fillStyle="#1d2636";ctx.fillRect(dx,31,DW,1);
+  ctx.fillStyle="#060a14";ctx.fillRect(dx,0,DW,31);ctx.fillStyle="#1d2636";ctx.fillRect(dx,31,DW,1);
   ctx.textAlign="left";ctx.font="9px system-ui";ctx.fillStyle="#8a95a6";ctx.fillText("CVD",dx+4,12);ctx.fillText("Δ 1dk",dx+4,26);
   ctx.font="bold 11px system-ui";ctx.textAlign="right";
   ctx.fillStyle=LVL.sd>=0?"#26d66a":"#ff4258";ctx.fillText((LVL.sd>=0?"+":"-")+fmt(LVL.sd),W-4,12);
@@ -164,7 +164,7 @@ function absZone(t,px,dir,ts){
   if(Z.length>80)Z.splice(0,Z.length-80);
 }
 // kutu: absorption süresi; soluk uzantı: bölge kırılana kadar (destekte 2 tik altı, dirençte 2 tik üstü işlem)
-// etiket: bölgede işlem gören toplam hacim | alış yüzdesi. Dolgu baloncukların altında, çerçeve ve etiket üstünde.
+// etiket: bölgede ±1 tik içinde işlem gören toplam hacim | alış yüzdesi (iki tarafın da işlemleri sayılsın diye). Dolgu baloncukların altında, çerçeve ve etiket üstünde.
 function drawZones(R){
   const Z=S.zn;if(!Z||!Z.length)return;
   const {PW,x,y,rowH,vTop,vBot,now,tick}=R,pn=performance.now(),m=2*tick;
@@ -178,7 +178,7 @@ function drawZones(R){
     if(xa>PW||Math.max(xb,xe)<0)continue;
     if(z.dirty&&pn-z.sAt>1000){z.sAt=pn;z.dirty=false;let v=0,b=0;
       for(let i=lowerBound(S.trades,z.t0),n=S.trades.length;i<n;i++){const q=S.trades[i];if(q.t>z.t1)break;
-        if(q.px>=z.lo-tick/2&&q.px<=z.hi+tick/2){v+=q.sz;if(q.buy)b+=q.sz}}
+        if(q.px>=z.lo-tick*1.5&&q.px<=z.hi+tick*1.5){v+=q.sz;if(q.buy)b+=q.sz}}
       z.v=v;z.bp=v?b/v*100:0}
     const yt=y(z.hi)-rowH/2,h=Math.max(3,y(z.lo)+rowH/2-yt),col=z.dir>0?"38,214,106":"255,66,88";
     if(xe>xb){ctx.fillStyle="rgba("+col+",.08)";ctx.fillRect(xb,yt,xe-xb,h)}
