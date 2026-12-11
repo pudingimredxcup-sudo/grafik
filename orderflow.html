@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Likidite Haritası</title>
-<link rel="stylesheet" href="of.css?v=g7">
+<link rel="stylesheet" href="of.css?v=g8">
 <link rel="manifest" href="orderflow.webmanifest">
 <meta name="theme-color" content="#070b18">
 <script>fetch("orderflow.webmanifest").then(r=>r.json()).then(m=>{const s=m.icons[0].src;for(const rel of ["icon","apple-touch-icon"]){const l=document.createElement("link");l.rel=rel;l.href=s;document.head.appendChild(l)}}).catch(()=>{})</script>
@@ -37,12 +37,16 @@
       <label>Üst kesim <input id="upper" type="range" min="85" max="99.8" step="0.1" value="99"><span id="upperV"></span></label>
       <label>Alt kesim <input id="lower" type="range" min="0" max="90" step="1" value="45"><span id="lowerV"></span></label>
       <label>Hacim çubuğu <select id="vbar"><option value="0" selected>Otomatik</option><option value="1">1 sn</option><option value="5">5 sn</option><option value="15">15 sn</option><option value="60">1 dk</option></select></label>
+      <label><input id="heat" type="checkbox"> Isı haritası (likidite)</label>
+      <label>Yan panel <select id="side"><option value="dc" selected>Delta + CVD</option><option value="book">Defter (emir defteri)</option></select></label>
       <label><input id="coarse" type="checkbox" checked> Geniş derinlik</label>
       <label>Footprint çubuğu <select id="fptf"><option value="0" selected>Otomatik</option><option value="1">1 sn</option><option value="5">5 sn</option><option value="15">15 sn</option><option value="30">30 sn</option><option value="60">1 dk</option><option value="300">5 dk</option></select></label>
     </div>
     <div class="grp"><b>Seviyeler</b>
       <label><input id="prof" type="checkbox" checked> Hacim profili</label>
       <label><input id="showVA" type="checkbox" checked> POC / VAH / VAL</label>
+      <label><input id="nodes" type="checkbox" checked> HVN / LVN</label>
+      <label>Önceki gün POC/VAH/VAL <select id="prevD"><option value="0">Kapalı</option><option value="1" selected>1 gün</option><option value="2">2 gün</option></select></label>
       <label><input id="showVW" type="checkbox" checked> VWAP</label>
       <label><input id="showBand" type="checkbox" checked> VWAP ±1σ ±2σ</label>
       <label>Profil başlangıcı <select id="pstart"><option value="day" selected>Günlük (NY 18:00)</option><option value="ny">NY seansı (09:30)</option><option value="ldn">Londra (08:00)</option><option value="all">Tüm veri</option></select></label> <label><input id="showEv" type="checkbox" checked> Olay işaretleri</label>
@@ -91,22 +95,23 @@
 </div>
 </div>
 
-<script src="of00.js?v=g7"></script>
-<script src="of01.js?v=g7"></script>
-<script src="of02.js?v=g7"></script>
-<script src="of03.js?v=g7"></script>
-<script src="of04.js?v=g7"></script>
-<script src="of05.js?v=g7"></script>
-<script src="of06.js?v=g7"></script>
-<script src="of07.js?v=g7"></script>
-<script src="of08.js?v=g7"></script>
-<script src="of09.js?v=g7"></script>
-<script src="of10.js?v=g7"></script>
-<script src="of11.js?v=g7"></script>
-<script src="of12.js?v=g7"></script>
-<script src="of13.js?v=g7"></script>
-<script src="of14.js?v=g7"></script>
-<script src="of15.js?v=g7"></script>
+<script src="of00.js?v=g8"></script>
+<script src="of01.js?v=g8"></script>
+<script src="of02.js?v=g8"></script>
+<script src="of03.js?v=g8"></script>
+<script src="of04.js?v=g8"></script>
+<script src="of05.js?v=g8"></script>
+<script src="of06.js?v=g8"></script>
+<script src="of07.js?v=g8"></script>
+<script src="of08.js?v=g8"></script>
+<script src="of09.js?v=g8"></script>
+<script src="of10.js?v=g8"></script>
+<script src="of11.js?v=g8"></script>
+<script src="of12.js?v=g8"></script>
+<script src="of13.js?v=g8"></script>
+<script src="of14.js?v=g8"></script>
+<script src="of15.js?v=g8"></script>
+<script src="of16.js?v=g8"></script>
 
 </body>
 </html>
