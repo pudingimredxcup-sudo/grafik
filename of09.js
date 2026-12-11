@@ -2,7 +2,8 @@
 function drawPart7(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot}=R;
   const gx=8,gy=8,gw=88;
-  if(!fpMode){
+  const heat=!fpMode&&$("heat").checked;
+  if(heat){
     ctx.fillStyle="rgba(6,10,20,.75)";ctx.fillRect(gx-4,gy-4,gw+8,27);
     const gr=ctx.createLinearGradient(gx,0,gx+gw,0);PALCSS.forEach(s=>gr.addColorStop(s[0],s[1]));
     ctx.fillStyle=gr;ctx.fillRect(gx,gy,gw,6);
@@ -10,7 +11,7 @@ function drawPart7(R){
     ctx.textAlign="right";ctx.fillText(fmt(S.hi)+"+",gx+gw,gy+18);
   }
   ctx.textAlign="left";ctx.font="10px system-ui";ctx.fillStyle="#6b7686";
-  ctx.fillText(Math.round(fpsE)+" fps"+(fpMode?" · footprint "+(fpTf>=60000?fpTf/60000+" dk":fpTf/1000+" sn"):""),gx,fpMode?14:gy+34);
+  if(heat||fpMode)ctx.fillText(Math.round(fpsE)+" fps"+(fpMode?" · footprint "+(fpTf>=60000?fpTf/60000+" dk":fpTf/1000+" sn"):""),gx,heat?gy+34:14);
   ctx.restore();
   Object.assign(R,{gx,gy,gw});
 }
@@ -39,6 +40,8 @@ function drawPart8(R){
 function drawPart9(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot,gx,gy,gw,tg,tags}=R;
   const dx=PW+AX;
+  // yan panel: Ayarlar → Yan panel (Delta + CVD varsayılan, Defter eski görünüm)
+  if(self.drawSide&&$("side").value!=="book"){drawSide(R);Object.assign(R,{dx});return}
   ctx.fillStyle="#0b111c";ctx.fillRect(dx,0,DW,HH);
   if(S.cur){
     const nR=Math.ceil(2*half)+3,top=Math.round(vTop/tick+1)*tick,o=Math.round((top-S.curBase)/tick)+HALF;let mx=0;
