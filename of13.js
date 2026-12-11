@@ -31,13 +31,19 @@ const ptrs=new Map();let lastTap=0,pinch0=null,WINX=null,winHM=0;function winSec
 function markManual(zoom){S.autoZoom=false;if(!zoom)S.autoCenter=false;$("zc").classList.remove("on")}
 cvEl.addEventListener("pointerdown",e=>{
   audioInit();
-  cvEl.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  cvEl.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,ax:null});
   if(ptrs.size===2){const [a,b]=[...ptrs.values()],dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y),ang=Math.atan2(dy,dx)*180/Math.PI;pinch0={d:Math.hypot(dx,dy),h:S.half,w:winSec(),ax:ang<30?"h":ang>60?"v":"hv"}}
   if(ptrs.size===1){const t=Date.now();if(t-lastTap<300)autoView();lastTap=t}
 });
 cvEl.addEventListener("pointermove",e=>{
   const p=ptrs.get(e.pointerId);if(!p)return;
-  if(ptrs.size===1&&S.tick){const dy=e.clientY-p.y;if(dy!==0){S.center+=dy/S.rowH*S.tick;S.target=S.center;markManual(false)}}
+  // tek parmak: ilk 8 px'te yön seçilir; dikey = fiyatta kaydır, yatay = zamanda kaydır
+  if(ptrs.size===1&&S.tick){
+    if(!p.ax){if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<8)return;p.ax=Math.abs(e.clientX-p.sx)>Math.abs(e.clientY-p.sy)?"h":"v"}
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(p.ax==="v"){if(dy!==0){S.center+=dy/S.rowH*S.tick;S.target=S.center;markManual(false)}}
+    else if(dx!==0&&S.msPx)panBy(dx*S.msPx);
+  }
   p.x=e.clientX;p.y=e.clientY;
   if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
     if(d>10){const f=pinch0.d/d;if(pinch0.ax!=="h"){S.half=Math.max(6,Math.min(HMAX,pinch0.h*f));markManual(true)}if(pinch0.ax!=="v")setWin(pinch0.w*f)}}
@@ -45,7 +51,13 @@ cvEl.addEventListener("pointermove",e=>{
 const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2){if(pinch0&&pinch0.ax!=="v"){HM.dirty=true;GR.ver=-1;FP.ver=-1;winHM=WINX}pinch0=null}};
 cvEl.addEventListener("pointerup",up);cvEl.addEventListener("pointercancel",up);
 cvEl.addEventListener("wheel",e=>{e.preventDefault();if(e.shiftKey){setWin(winSec()*(e.deltaY>0?1.12:0.89));return}S.half=Math.max(6,Math.min(HMAX,S.half*(e.deltaY>0?1.12:0.89)));markManual(true)},{passive:false});
-function autoView(){S.autoZoom=true;S.autoCenter=true;$("zc").classList.add("on")}
+function liveView(){S.viewT=null;HM.dirty=true;GR.ver=-1;GR.at=0;FP.ver=-1;FP.at=0}
+// geçmişe kaydırma: sağa çekince eski veri gelir; en sağa gelince canlıya döner
+function panBy(ms){const rn=NOW(),v=(S.viewT!=null?S.viewT:rn)-ms;
+  if(v>=rn){if(S.viewT!=null){liveView();if(S.autoZoom&&S.autoCenter)$("zc").classList.add("on")}return}
+  const minT=S.firstT!=null?S.firstT+S.msPx*60:rn;S.viewT=Math.max(Math.min(minT,rn),v);$("zc").classList.remove("on");
+  if(!(Math.abs(S.viewT-(S.panInv||0))<S.msPx*20)){S.panInv=S.viewT;GR.ver=-1;GR.at=0;FP.ver=-1;FP.at=0}}
+function autoView(){S.autoZoom=true;S.autoCenter=true;liveView();$("zc").classList.add("on")}
 $("zin").onclick=()=>{S.half=Math.max(6,S.half*0.75);markManual(true)};
 $("zout").onclick=()=>{S.half=Math.min(HMAX,S.half*1.33);markManual(true)};
 $("zc").onclick=autoView;$("zin").style.display=$("zout").style.display="none";
