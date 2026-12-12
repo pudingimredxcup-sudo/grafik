@@ -2,7 +2,7 @@
 function drawPart7(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot}=R;
   const gx=8,gy=8,gw=88;
-  const heat=!fpMode&&$("heat").checked;
+  const heat=!fpMode&&!!($("heat")&&$("heat").checked);
   if(heat){
     ctx.fillStyle="rgba(6,10,20,.75)";ctx.fillRect(gx-4,gy-4,gw+8,27);
     const gr=ctx.createLinearGradient(gx,0,gx+gw,0);PALCSS.forEach(s=>gr.addColorStop(s[0],s[1]));
@@ -41,7 +41,7 @@ function drawPart9(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot,gx,gy,gw,tg,tags}=R;
   const dx=PW+AX;
   // yan panel: Ayarlar → Yan panel (Delta + CVD varsayılan, Defter eski görünüm)
-  if(self.drawSide&&$("side").value!=="book"){drawSide(R);Object.assign(R,{dx});return}
+  if(self.drawSide&&$("side")&&$("side").value!=="book"){drawSide(R);Object.assign(R,{dx});return}
   ctx.fillStyle="#0b111c";ctx.fillRect(dx,0,DW,HH);
   if(S.cur){
     const nR=Math.ceil(2*half)+3,top=Math.round(vTop/tick+1)*tick,o=Math.round((top-S.curBase)/tick)+HALF;let mx=0;
