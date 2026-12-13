@@ -54,14 +54,14 @@ confStText();
 
 /* ---- seviyeler ve puanları ---- */
 function confLevels(){
-  const L=[],add=(p,n,w)=>{if(isFinite(p))L.push({p:+p,n,w})};
+  const L=[],add=(p,n,w,d)=>{if(isFinite(p))L.push({p:+p,n,w,d})};   // d: yalnızca bu yöndeki bölgeye puan (yoksa iki yöne)
   if(S.mode==="live"&&LVL.pdKey===pdKey())LVL.pd.slice(0,2).forEach((d,i)=>{
     add(d.poc,d.name+" POC",i?2:3);add(d.vah,d.name+" VAH",i?1:2);add(d.val,d.name+" VAL",i?1:2)});
   if(S.va){add(S.va.poc,"Seans POC",2);add(S.va.vah,"Seans VAH",1);add(S.va.val,"Seans VAL",1)}
   const pn=performance.now();if(pn-LVL.at>4000){LVL.at=pn;LVL.key=SYMB+"|"+S.tick;try{calcNodes()}catch(e){}}
   for(const p of LVL.hvn)add(p,"HVN",2);for(const p of LVL.lvn)add(p,"LVN",1);
   if(S.vw&&S.vw.v>0)add(S.vw.pv/S.vw.v,"VWAP",1);
-  for(const f of CONF.extra){try{for(const o of f()||[])add(o.p,o.n,o.w)}catch(e){}}
+  for(const f of CONF.extra){try{for(const o of f()||[])add(o.p,o.n,o.w,o.d)}catch(e){}}
   return L;
 }
 // absorption bölgesi bir seviyeye denk geliyor mu: puan = absorption (1, hacim büyük işlem eşiğinin 8 katıysa 2) + seviye puanları (en çok 5)
@@ -69,7 +69,7 @@ function confEval(z,t){
   if(!confOn()||!S.tick||z.cf)return;
   if(SILENT&&t<Date.now()-3*3600000)return;   // geçmiş yüklemesinde yalnızca son 3 saat
   const tk=S.tick,mid=(z.lo+z.hi)/2,tol=Math.max(3*tk,mid*0.00012),why=[];let ls=0;
-  for(const o of confLevels())if(o.p>=z.lo-tol&&o.p<=z.hi+tol&&!why.includes(o.n)){why.push(o.n);ls+=o.w}
+  for(const o of confLevels())if((!o.d||o.d===z.dir)&&o.p>=z.lo-tol&&o.p<=z.hi+tol&&!why.includes(o.n)){why.push(o.n);ls+=o.w}
   if(ls<2)return;
   const v=confVol(z),big=bigThr(),sc=1+(isFinite(big)&&v>=big*8?1:0)+Math.min(5,ls);
   if(sc<(+$("confMin").value||3))return;
