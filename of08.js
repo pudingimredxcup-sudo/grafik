@@ -1,13 +1,14 @@
 "use strict";function drawBA(c0,c1,x,y,PW,dec,rowH){const P=[new Path2D(),new Path2D()],o=Math.max(rowH/2,2.5),yb=v=>y(v)+o,ya=v=>y(v)-o;for(let s=0;s<2;s++){let st=false,py=0;for(let c=c0;c<c1;c++){const k=S.cols[c],v=s?k.ba:k.bb;if(v==null){st=false;continue}const X=Math.max(-2,x(k.t)),Y=s?ya(v):yb(v);if(!st){P[s].moveTo(X,Y);st=true}else{P[s].lineTo(X,py);P[s].lineTo(X,Y)}py=Y}if(st){P[s].lineTo(PW,py);P[s].lineTo(PW,s?ya(S.ba):yb(S.bb))}}ctx.setLineDash([]);ctx.lineJoin="round";ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=3.6;ctx.stroke(P[0]);ctx.stroke(P[1]);ctx.lineWidth=1.8;ctx.strokeStyle="#2ef08a";ctx.stroke(P[0]);ctx.strokeStyle="#ff4d66";ctx.stroke(P[1]);}
 function drawPart4(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf}=R;
-  {const hp=new Path2D();let st=false,lastX=0,lastY=0;
+  const ocM=!fpMode&&!!(self.ocOn&&ocOn());   // mum görünümünde geçmiş fiyat çizgisi çizilmez (of19)
+  if(!ocM){const hp=new Path2D();let st=false,lastX=0,lastY=0;
     for(let c=c0;c<c1;c++){const k=S.cols[c];if(!k.hist){if(st)break;continue}
       const X=x(k.t),Y=y(k.px);if(!st){hp.moveTo(x(k.t-60000),Y);st=true}hp.lineTo(X,Y);lastX=X;lastY=Y}
     if(st){ctx.setLineDash([]);ctx.strokeStyle="rgba(0,0,0,.6)";ctx.lineWidth=3.5;ctx.stroke(hp);
       ctx.strokeStyle="rgba(235,240,250,.85)";ctx.lineWidth=1.6;ctx.stroke(hp)}}
   // geçmişte ikinci bir mum bölümü (sayfa kapalıyken geçen süre) varsa onu da çiz
-  {const hp=new Path2D();let st=false,seenLive=false;
+  if(!ocM){const hp=new Path2D();let st=false,seenLive=false;
     for(let c=c0;c<c1;c++){const k=S.cols[c];if(!k.hist){seenLive=true;continue}if(!seenLive)continue;
       const X=x(k.t),Y=y(k.px);if(!st){hp.moveTo(x(k.t-60000),Y);st=true}hp.lineTo(X,Y)}
     if(st){ctx.strokeStyle="rgba(0,0,0,.6)";ctx.lineWidth=3.5;ctx.stroke(hp);ctx.strokeStyle="rgba(235,240,250,.85)";ctx.lineWidth=1.6;ctx.stroke(hp)}}
@@ -42,7 +43,7 @@ function drawPart5(R){
     for(const [X,Y,v] of labels)ctx.fillText(fmt(v),X,Y+3.5);
     ctx.shadowBlur=0;
   }
-  if(!fpMode&&rowH>=1.2&&S.bb!=null)drawBA(c0,c1,x,y,PW,dec,rowH);Object.assign(R,{slot,vslot});
+  if(!fpMode&&rowH>=1.2&&S.bb!=null&&!(self.ocOn&&ocOn()))drawBA(c0,c1,x,y,PW,dec,rowH);Object.assign(R,{slot,vslot});
 }
 function drawPart6(R){
   let {dt,st,dpr,W,H,portrait,fpMode,DW,AX,PW,TA,VH,CH,HH,now,win,span,t0,x,tick,dec,lastPx,c0,c1,pmin,pmax,ti0,ease,center,half,rowH,y,vTop,vBot,lstep,lvCols,devPath,fillBand,showVA,showVW,showBand,fpTf,stepLine,slot,vslot}=R;
