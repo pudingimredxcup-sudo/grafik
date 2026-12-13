@@ -35,10 +35,11 @@ function drawPart3(R){
     fpTf=+$("fptf").value*1000||[1,2,5,10,15,30,60,120,300,600].map(s=>s*1000).find(s=>s/span*PW>=(portrait?78:92))||600000;
     let agg=1;for(const a of [1,2,5,10,20,25,50,100])if(a*rowH>=13){agg=a;break}else agg=a;
     if(FP.ver!==S.trVer&&now-FP.at>150||FP.tf!==fpTf||FP.agg!==agg){buildFP(fpTf,agg,t0-fpTf);FP.at=now}
-    const ratio=3,cellH=agg*rowH;
+    const ratio=+(($("siR")||{}).value)||3,cellH=agg*rowH;   // stacked imbalance ayarındaki oran
     for(const [bt,B] of FP.bars){
       const xa=x(bt),xb=Math.min(PW,x(bt+fpTf));if(xb<0||xa>PW)continue;
-      const bw=xb-xa;let vmx=0;for(const c of B.lv.values())vmx=Math.max(vmx,c.b+c.s);
+      const bw=xb-xa;let vmx=0,vt=0;for(const c of B.lv.values()){vmx=Math.max(vmx,c.b+c.s);vt+=c.b+c.s}
+      const minV=vt/Math.max(1,B.lv.size)*0.6;   // karşı taraf 0 ise satır en az ortalamanın 0,6 katı olmalı
       ctx.fillStyle="rgba(255,255,255,.07)";ctx.fillRect(Math.round(xa),0,1,HH);
       const txt=bw>=56&&cellH>=11;ctx.font=(cellH>=14?"11px":"10px")+" system-ui";ctx.textAlign="center";
       for(const [kb,c] of B.lv){
@@ -49,7 +50,8 @@ function drawPart3(R){
         if(B.poc===kb){ctx.strokeStyle=POC_C;ctx.lineWidth=1.5;ctx.strokeRect(xa+1.5,yy+1,bw-3,cellH-2)}
         if(txt){
           const below=B.lv.get(kb-agg),above=B.lv.get(kb+agg);
-          const bImb=below&&below.s>0&&c.b>=ratio*below.s,sImb=above&&above.b>0&&c.s>=ratio*above.b;
+          const bs=below?below.s:0,ab=above?above.b:0,
+            bImb=c.b>0&&(bs>0?c.b>=ratio*bs:c.b>=minV),sImb=c.s>0&&(ab>0?c.s>=ratio*ab:c.s>=minV);
           const ty=yy+cellH/2+3.5;
           ctx.fillStyle=sImb?"#ff7b8c":"#e6ebf2";ctx.font=(sImb?"bold ":"")+(cellH>=14?"11px":"10px")+" system-ui";ctx.textAlign="right";ctx.fillText(fmt(c.s),xa+bw/2-4,ty);
           ctx.fillStyle="#7d8898";ctx.textAlign="center";ctx.fillText("×",xa+bw/2,ty);
