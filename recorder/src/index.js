@@ -98,6 +98,7 @@ export class Recorder extends DurableObject {
     const u = new URL(req.url), coin = u.searchParams.get("coin");
     if (coin && coin !== this.coin) { this.coin = coin; this.sql.exec("INSERT OR REPLACE INTO kv (key,val) VALUES ('coin',?)", coin) }
     await this.ensure();
+    if (u.pathname === "/ping") return new Response("ok"); // dakikalık cron: SQL okuması yok
     const H = { ...CORS, "Content-Type": "application/json" };
     if (u.pathname === "/ev") {
       // eski kısım 15 sn'de bir defter (b15), son "detail" kısmı tam defter; işlemlerin hepsi
@@ -121,9 +122,11 @@ export class Recorder extends DurableObject {
       if (c && c.k >= k0 && c.k <= k1) { if (c.tr.length) parts.push(c.tr.join(",")); const b = c.k >= kd ? c.bk : c.b15; if (b.length) parts.push(b.join(",")) }
       return new Response('{"now":' + now + ',"coin":' + JSON.stringify(this.coin) + ',"ev":[' + parts.join(",") + "]}", { headers: H });
     }
-    const r = [...this.sql.exec("SELECT MIN(k) a, MAX(k) b, COUNT(*) n FROM m")][0] || {};
+    // COUNT(*) tüm tabloyu tarar (her çağrıda ~4300 satır okuma); ayrı MIN/MAX birer satır okur
+    const r = [...this.sql.exec("SELECT (SELECT MIN(k) FROM m) a, (SELECT MAX(k) FROM m) b")][0] || {};
+    r.n = r.a != null ? r.b - r.a + 1 : 0;
     return new Response(JSON.stringify({
-      coin: this.coin, fine: this.alive("fine"), coarse: this.alive("coarse"), trades: this.nTr, reconnects: this.reconnects,
+      ver: 2, coin: this.coin, fine: this.alive("fine"), coarse: this.alive("coarse"), trades: this.nTr, reconnects: this.reconnects,
       upMin: Math.round((Date.now() - this.started) / 60000), err: this.err || null,
       from: r.a ? new Date(r.a * 60000).toISOString() : null, to: r.b ? new Date(r.b * 60000).toISOString() : null, minutes: r.n || 0
     }), { headers: H });
@@ -143,6 +146,6 @@ export default {
   },
   // her dakika: kaydedici uyanık ve bağlı mı
   async scheduled(ev, env, ctx) {
-    for (const coin of coins(env)) ctx.waitUntil(stub(env, coin).fetch("https://rec/status?coin=" + encodeURIComponent(coin)));
+    for (const coin of coins(env)) ctx.waitUntil(stub(env, coin).fetch("https://rec/ping?coin=" + encodeURIComponent(coin)));
   }
 };
