@@ -59,3 +59,18 @@ if(typeof SI!=="undefined"){
   siTop=function(R){if(!sdOn())return _siTopSD(R);const C=SI.cl,Z=SI.z,act=Z.filter(z=>z.br==null).slice(-5);
     SI.cl=clF();if(act.length)SI.z=act;try{_siTopSD(R)}finally{SI.cl=C;SI.z=Z}};
 }
+// g14: son fiyat çizgisi (grafiğin tamamı boyunca) + çizim hatası ekranda görünsün
+{
+  const _dp8=drawPart8;
+  drawPart8=function(R){
+    try{const p=R.lastPx,Y=isFinite(p)?Math.round(R.y(p))+0.5:NaN;
+      if(Y>0&&Y<R.HH){ctx.save();ctx.setLineDash([4,3]);ctx.lineWidth=1.2;
+        ctx.strokeStyle=S.lastBuy?"rgba(38,214,106,.85)":"rgba(255,66,88,.85)";
+        ctx.beginPath();ctx.moveTo(0,Y);ctx.lineTo(R.PW,Y);ctx.stroke();ctx.restore()}}catch(e){}
+    return _dp8(R)};
+  const _draw=draw;let errEl=null,errT=null;
+  draw=function(dt){try{return _draw(dt)}catch(e){
+    if(!errEl){errEl=document.createElement("div");errEl.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#3a0d14;color:#ffd7dc;border:1px solid #e23a50;border-radius:6px;padding:6px 8px;font:12px system-ui;pointer-events:none";document.body.appendChild(errEl)}
+    errEl.textContent="Çizim hatası: "+((e&&e.message)||e)+" — ↻ ile yenile, ekran görüntüsü at";errEl.style.display="block";
+    clearTimeout(errT);errT=setTimeout(()=>{errEl.style.display="none"},8000);throw e}};
+}
