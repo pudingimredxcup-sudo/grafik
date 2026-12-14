@@ -22,7 +22,7 @@ function drawPart8(R){
   const tg=[];
   if(showVA&&S.va)tg.push(["VAH",S.va.vah,VA_C,"#120a2a"],["VAL",S.va.val,VA_C,"#120a2a"],["POC",S.va.poc,POC_C,"#fff"]);
   if(showVW&&S.vwNow)tg.push(["VWAP",S.vwNow.m,VW_C,"#000"]);
-  const tags=tg.filter(g=>isFinite(g[1])).map(([name,p,bg,fg])=>{const Y=y(p),off=Y<-8?-1:Y>HH+8?1:0;return {name:off?(off<0?"▲ ":"▼ ")+name:name,p,bg,fg,Y:off<0?-8:off>0?HH+8:Y,off}});
+  const tags=tg.filter(g=>isFinite(g[1])).map(([name,p,bg,fg])=>{const Y=y(p),off=Y<-8?-1:Y>HH+8?1:0;return {name:off?(off<0?"▲ ":"▼ ")+name:name,p,bg,fg,Y,off}});
   if(fpMode||S.ba==null)tags.push({name:null,p:lastPx,bg:S.lastBuy?"#1fb85a":"#e23a50",fg:"#fff",Y:y(lastPx)});else tags.push({name:null,p:S.ba,bg:"#e8324c",fg:"#fff",Y:y(S.ba)},{name:null,p:S.bb,bg:"#14b85e",fg:"#fff",Y:y(S.bb)});
   tags.sort((a,b)=>a.Y-b.Y);
   for(const t of tags)t.Yc=Math.min(HH-9,Math.max(9,t.Y));
