@@ -19,10 +19,10 @@ function openLive(reset){
       .then(r=>r.json()).then(a=>{if(g===LG&&Array.isArray(a)&&histCandles==null){histCandles=a;tryReady()}}).catch(()=>{});
     clearTimeout(histTimer);histTimer=setTimeout(()=>{if(g===LG&&histCandles==null){histCandles=[];tryReady()}},7000);
   }
-  S.mode="live";userStop=false;lastRx=Date.now();
+  S.mode="live";userStop=false;lastRx=Date.now();S.bboOn=false;
   setStatus((S.ready?"Yeniden bağlanıyor: ":"Bağlanıyor, geçmiş yükleniyor: ")+srcLabel()+" ...","");
   if(bn){bnOpen();$("go").textContent="Durdur";return}
-  wsF=openWs([{type:"l2Book",coin},{type:"trades",coin}],"fine",
+  wsF=openWs([{type:"l2Book",coin},{type:"trades",coin},{type:"bbo",coin}],"fine",
     reset?[{method:"post",id:1,request:{type:"info",payload:candleReq(coin)}}]:[]);
   wsC=openWs([{type:"l2Book",coin,nSigFigs:4}],"coarse");
   pingT=setInterval(()=>{for(const w of [wsF,wsC])if(w&&w.readyState===1)w.send(JSON.stringify({method:"ping"}))},30000);
