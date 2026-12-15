@@ -208,11 +208,11 @@ function ecRender(force){
     const s=f.s,cand=f.st==="cand",col=cand?(s>0?EC_COL.up:EC_COL.dn):EC_COL[f.st],
       lab={far:"UZAK",watch:"İZLE",ready:"HAZIRLAN",cand:"ADAY"}[f.st];
     if(cand){bc=col;sh="0 0 14px "+col}else if(f.st==="ready")bc=col;
-    h='<div class="eh" data-ec="t"><span class="et" style="color:'+col+'">🎯 '+(s>0?"▲ AL · destek ":"▼ SAT · direnç ")+confP(f.L)+
+    h='<div class="eh" data-ec="t"><span class="et" style="color:'+col+'">🎯 '+(s>0?"▲ AL · ":"▼ SAT · ")+confP(f.L)+
       '</span><span class="eb" style="background:'+col+'">'+lab+" "+f.n+"/7</span><span>"+(EC.open?"▾":"▸")+"</span></div>";
     const p=f.plan,showP=p&&(f.st==="ready"||cand);
     if(EC.open){
-      h+='<div class="en">'+f.names.join(" + ")+"</div>";
+      h+='<div class="en">'+(s>0?"Destek: ":"Direnç: ")+f.names.join(" + ")+"</div>";
       for(const [n,y,d] of f.ok)h+='<div class="ck '+(y?"y":"n")+'"><b>'+(y?"✓":"✗")+"</b> "+n+(d?"<i>"+d+"</i>":"")+"</div>";
       if(f.why)h+='<div class="ew">⚠ '+f.why+"</div>";
       if(showP){
