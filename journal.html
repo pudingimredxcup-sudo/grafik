@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal · Demo hesap</title>
+<meta name="theme-color" content="#05080f">
+<style>
+:root{--bg:#05080f;--pn:#0b1019;--ln:#1d2636;--tx:#dfe5ee;--mut:#8a95a6;--up:#39ff88;--dn:#ff3b5c;--gd:#ffd60a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:rgba(5,8,15,.97);border-bottom:1px solid var(--ln);padding:8px 10px 0}
+.hr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:900px;margin:0 auto}
+.hr a{color:var(--mut);text-decoration:none;font-size:13px}
+h1{font-size:17px;margin:0;flex:1}
+select,input,textarea,button{font:inherit;color:inherit}
+select,input[type=number],input[type=text],textarea{background:#0c121c;border:1px solid #2a3342;border-radius:8px;padding:6px 8px}
+input[type=number]{width:80px}
+textarea{width:100%;min-height:70px;resize:vertical}
+button{background:#141b27;border:1px solid #2a3342;border-radius:8px;padding:6px 10px;cursor:pointer}
+nav{display:flex;max-width:900px;margin:6px auto 0}
+nav button{flex:1;border:none;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mut);padding:8px 4px}
+nav button.on{color:var(--tx);border-bottom-color:var(--gd);font-weight:700}
+main{padding:10px;max-width:900px;margin:0 auto 40px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.card h2{font-size:12px;margin:0 0 8px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.ban{border:1px solid;border-radius:12px;padding:9px 12px;margin-bottom:10px;display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}
+.ban b{font-size:15px}
+.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:640px){.kpi{grid-template-columns:repeat(4,1fr)}}
+.kpi>div{background:#0c121c;border:1px solid var(--ln);border-radius:10px;padding:7px 10px;min-width:0}
+.kpi small{display:block;color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{font-size:17px;display:block;white-space:nowrap}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.gd{color:var(--gd)}.s{font-size:12px}
+.obj{margin:9px 0}
+.obj .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.bar{height:8px;border-radius:5px;background:#18202d;overflow:hidden;margin:4px 0 2px}
+.bar i{display:block;height:100%;border-radius:5px}
+svg.eq{width:100%;height:auto;display:block}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr) .9fr;gap:3px}
+.cw{font-size:11px;color:var(--mut);text-align:center}
+.cd{min-height:50px;border-radius:7px;background:#0c121c;padding:3px 4px;position:relative;cursor:pointer;overflow:hidden}
+.cd.x{background:none;cursor:default}
+.cd.td{outline:1.5px solid var(--gd)}
+.cd .n0{font-size:10px;color:var(--mut)}
+.cd b{display:block;font-size:11px;line-height:1.2;white-space:nowrap}
+.cd small{display:block;font-size:9.5px;color:#c9d2de;opacity:.8}
+.cd .nt{position:absolute;right:3px;top:1px;font-style:normal;font-size:10px;color:var(--gd)}
+.cd.wk{background:#101724;cursor:default}
+.fl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.chip{border-radius:14px;padding:4px 10px;font-size:12.5px;background:#141b27;border:1px solid #2a3342;cursor:pointer;user-select:none}
+.chip.on{background:#2b2410;border-color:var(--gd);color:var(--gd)}
+.tr{border-bottom:1px solid var(--ln);padding:8px 2px;cursor:pointer}
+.tr:last-child{border-bottom:none}
+.t1{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.t1 .pnl{margin-left:auto}
+.t2{font-size:12px;margin-top:2px}
+.why{font-size:11px;border:1px solid #2a3342;border-radius:6px;padding:0 5px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{padding:5px 4px;border-bottom:1px solid var(--ln);text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mut);font-weight:600;font-size:11.5px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.row label{display:flex;gap:6px;align-items:center}
+.sh{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sh[hidden]{display:none}
+.shb{background:#0b1019;border:1px solid var(--ln);border-radius:14px 14px 0 0;width:100%;max-width:720px;max-height:90vh;overflow:auto;padding:12px 14px 20px}
+.shh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.shh b{flex:1;font-size:15px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px;margin:6px 0}
+.kv span:nth-child(odd){color:var(--mut)}
+.lbl{font-size:12px;color:var(--mut);margin:10px 0 4px;font-weight:600}
+.star{font-size:24px;cursor:pointer;color:#3a4456;padding:0 2px}
+.star.on{color:var(--gd)}
+.imgs{display:flex;gap:8px;flex-wrap:wrap}
+.imgs div{position:relative}
+.imgs img{width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--ln);cursor:zoom-in}
+.imgs button{position:absolute;top:-6px;right:-6px;padding:0 6px;border-radius:10px;font-size:12px}
+.iv{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}
+.iv[hidden]{display:none}
+.iv img{max-width:100%;max-height:100%}
+.empty{color:var(--mut);text-align:center;padding:20px 8px}
+.ck{display:inline-block;margin-right:7px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hr"><a href="orderflow.html">← Order flow</a><h1>📒 Journal</h1><select id="acc" aria-label="Hesap"></select></div>
+  <nav id="nav"><button data-t="g" class="on">Genel</button><button data-t="i">İşlemler</button><button data-t="a">Analiz</button><button data-t="s">Ayarlar</button></nav>
+</header>
+<main id="main"></main>
+<div id="sh" class="sh" hidden><div class="shb" id="shc"></div></div>
+<div id="iv" class="iv" hidden><img id="ivi" alt="Ekran görüntüsü"></div>
+<input id="fimg" type="file" accept="image/*" hidden>
+<input id="fjson" type="file" accept=".json,application/json" hidden>
+<script src="jr.js?v=1"></script>
+</body>
+</html>
