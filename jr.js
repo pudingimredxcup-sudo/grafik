@@ -63,23 +63,34 @@ function merge(){
 const trades=a=>J.tr.filter(r=>r.a===a).sort((x,y)=>x.tc-y.tc);
 const nkey=r=>r.a+"_"+r.id;
 const note=r=>N.tr[nkey(r)]||{};
+// kısmi kapanışlar tek pozisyon: aynı hesap + pozisyon numarası tek satırda birleşir, parçalar p.parts içinde
+function positions(a){const m=new Map();
+  for(const r of trades(a)){const id=r.a+"_"+r.id;let p=m.get(id);
+    if(!p){p=Object.assign({},r,{lot:0,pnl:0,r0:0,xs:0,parts:[]});m.set(id,p)}
+    p.lot+=r.lot;p.pnl+=r.pnl;p.r0+=r.r0||0;p.xs+=r.x*r.lot;p.tc=r.tc;p.sl=r.sl;p.tp=r.tp;
+    if(r.mae!=null)p.mae=p.mae==null?r.mae:Math.min(p.mae,r.mae);if(r.mfe!=null)p.mfe=p.mfe==null?r.mfe:Math.max(p.mfe,r.mfe);
+    if(!p.ec&&r.ec)p.ec=r.ec;p.parts.push({lot:r.lot,x:r.x,pnl:r.pnl,why:r.why,tc:r.tc})}
+  return [...m.values()].map(p=>{if(p.lot>0)p.x=p.xs/p.lot;p.why=p.parts.map(q=>q.why).join(" + ");return p}).sort((x,y)=>x.tc-y.tc)}
+// işlem günü: sıfırlama saatinden başlar (öğleden sonraki saatlerde ertesi günün tarihini alır)
+function dayK(t){const h=+C.rh||0,sh=h>=12?(24-h)*3600000:-h*3600000;return dk(t+sh)}
 
 /* ---- hesap değerlendirmesi: funded kuralları ---- */
 function evalAcc(a){
   const acc=J.acc.find(x=>x.n===a)||{bal0:5000,t0:Date.now()},b0=acc.bal0,T=trades(a),
     dl=C.daily/100*b0,ml=C.maxl/100*b0,tg=C.target/100*b0,flo=pk=>{let f=C.trail?pk-ml:b0-ml;if(C.trail&&C.lock)f=Math.min(f,b0);return f};
   let bal=b0,pk=b0,br=null;const cv=[{t:acc.t0,b:b0,fl:flo(b0)}],days={};
-  for(const r of T){const k=dk(r.tc),D=days[k]||(days[k]={pnl:0,n:0,w:0,l:0,low:0});const fl=flo(pk);
-    bal+=r.pnl;D.pnl+=r.pnl;D.n++;if(r.pnl>0.004)D.w++;else if(r.pnl<-0.004)D.l++;D.low=Math.min(D.low,D.pnl);
+  for(const r of T){const k=dayK(r.tc),D=days[k]||(days[k]={pnl:0,n:0,w:0,l:0,low:0});const fl=flo(pk);
+    bal+=r.pnl;D.pnl+=r.pnl;D.low=Math.min(D.low,D.pnl);
     if(!br){if(bal<fl-1e-9)br={w:"Maksimum kayıp sınırı aşıldı",t:r.tc};else if(D.low<-dl-1e-9)br={w:"Günlük kayıp limiti aşıldı",t:r.tc}}
     if(bal>pk)pk=bal;cv.push({t:r.tc,b:bal,fl:flo(pk)})}
   const floor=flo(pk),L=LV&&LV.a===a&&a===J.cur&&Date.now()-LV.t<30*60000?LV:null,op=L?L.op:0,eq=bal+op,
-    TD=days[dk(Date.now())]||{pnl:0,n:0,w:0,l:0,low:0},todayLow=Math.min(TD.low,TD.pnl+op);
+    TD=days[dayK(Date.now())]||{pnl:0,n:0,w:0,l:0,low:0},todayLow=Math.min(TD.low,TD.pnl+op),P=positions(a);
+  for(const p of P){const D=days[dayK(p.tc)];if(!D)continue;D.n++;if(p.pnl>0.004)D.w++;else if(p.pnl<-0.004)D.l++}
   if(L&&!br){if(eq<floor-1e-9)br={w:"Maksimum kayıp sınırı (açık pozisyonla) aşıldı",t:L.t};
     else if(TD.pnl+op<-dl-1e-9)br={w:"Günlük kayıp limiti (açık pozisyonla) aşıldı",t:L.t}}
   const dlist=Object.values(days),profit=bal-b0,best=dlist.reduce((m,D)=>Math.max(m,D.pnl),0),
     cons=profit>0?best/profit*100:null,consOk=!(C.cons>0)||cons==null||cons<=C.cons,md=myDl();
-  return {acc,b0,T,bal,eq,op,L,pk,floor,br,days,nDays:dlist.length,worst:dlist.reduce((m,D)=>Math.min(m,D.low),0),todayLow,TD,profit,tg,dl,ml,best,cons,consOk,
+  return {acc,b0,T,P,bal,eq,op,L,pk,floor,br,days,nDays:dlist.length,worst:dlist.reduce((m,D)=>Math.min(m,D.low),0),todayLow,TD,profit,tg,dl,ml,best,cons,consOk,
     myDl:md,myHits:dlist.filter(D=>md>0&&D.low<=-md+1e-9).length,cv,pass:!br&&profit>=tg-1e-9&&dlist.length>=C.minDays&&consOk};
 }
 function stats(T){
@@ -102,7 +113,8 @@ function stats(T){
 function filt(T){
   const n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate());
   const t0=F.p==="d"?d0.getTime():F.p==="w"?d0.getTime()-((d0.getDay()+6)%7)*86400000:F.p==="m"?new Date(n.getFullYear(),n.getMonth(),1).getTime():0;
-  return T.filter(r=>r.tc>=t0&&(!F.sym||r.sym===F.sym)&&(!F.dir||r.dir===+F.dir)&&
+  const td=dayK(Date.now());
+  return T.filter(r=>(F.p==="d"?dayK(r.tc)===td:r.tc>=t0)&&(!F.sym||r.sym===F.sym)&&(!F.dir||r.dir===+F.dir)&&
     (!F.res||(F.res==="w"?r.pnl>0.004:F.res==="l"?r.pnl<-0.004:Math.abs(r.pnl)<=0.004))&&(!F.tag||(note(r).set||[]).includes(F.tag)));
 }
 
@@ -115,7 +127,7 @@ function render(){
 const heat=f=>f<.5?"#39ff88":f<.8?"#ffd60a":"#ff3b5c";
 const ob=(name,val,frac,col,sub)=>`<div class="obj"><div class="t"><span>${name}</span><b>${val}</b></div>${frac==null?"":`<div class="bar"><i style="width:${Math.max(0,Math.min(100,frac*100)).toFixed(1)}%;background:${col}"></i></div>`}${sub?`<div class="mut s">${sub}</div>`:""}</div>`;
 function rGen(){
-  const E=evalAcc(cur),S0=stats(E.T),pr=E.profit/E.b0*100;
+  const E=evalAcc(cur),S0=stats(E.P),pr=E.profit/E.b0*100;
   const [c,t1,t2]=E.br?["dn","✗ KURAL İHLALİ",E.br.w+" · "+DF.format(E.br.t)]:E.pass?["up","✓ HEDEF TAMAMLANDI","Kâr hedefi"+(C.minDays?" ve en az "+C.minDays+" işlem günü":"")+" sağlandı"]:["gd","● DEVAM EDİYOR",""];
   let h=`<div class="ban" style="background:${{dn:"rgba(255,59,92,.1)",up:"rgba(57,255,136,.08)",gd:"rgba(255,214,10,.07)"}[c]};border-color:${{dn:"#ff3b5c",up:"#39ff88",gd:"#6b5a12"}[c]}"><b class="${c}">${t1}</b><span class="mut s">Hesap #${cur} · ${fm(E.b0)} $ · ${esc(C.ad)} kuralları${cur===J.cur?"":" · kapanmış deneme"}</span>${t2?`<span class="s" style="width:100%">${esc(t2)}</span>`:""}</div>`;
   h+=`<div class="kpi" style="margin-bottom:10px">
@@ -150,14 +162,14 @@ function svgEq(E){
   const col=cv[cv.length-1].b>=E.b0?"#39ff88":"#ff3b5c";let g="";
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${f(y)}" y2="${f(y)}" stroke="#18202d"/><text x="${pl-4}" y="${f(y+3.5)}" fill="#6b7686" font-size="10" text-anchor="end">${Math.round(v).toLocaleString("en-US")}</text>`}
   const hl=(v,c,t)=>v<lo||v>hi?"":`<line x1="${pl}" x2="${W-pr}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="${c}" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${W-pr-2}" y="${f(Y(v)-3)}" fill="${c}" font-size="10" text-anchor="end">${t}</text>`;
-  return `<svg class="eq" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>${g}${hl(E.b0,"#8a95a6","Başlangıç")}${hl(tg,"#39ff88","Kâr hedefi "+Math.round(tg).toLocaleString("en-US"))}<path d="${fl}" fill="none" stroke="#ff3b5c" stroke-width="1.2" stroke-dasharray="3 3"/><path d="${ln}L${f(X(cv.length-1))},${H-pb}L${f(X(0))},${H-pb}Z" fill="url(#eg)"/><path d="${ln}" fill="none" stroke="${col}" stroke-width="2"/><text x="${pl}" y="${H-6}" fill="#6b7686" font-size="10">${DFS.format(cv[0].t)}</text><text x="${W-pr}" y="${H-6}" fill="#6b7686" font-size="10" text-anchor="end">${cv.length-1} işlem · kırmızı kesikli: kayıp tabanı</text></svg>`;
+  return `<svg class="eq" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>${g}${hl(E.b0,"#8a95a6","Başlangıç")}${hl(tg,"#39ff88","Kâr hedefi "+Math.round(tg).toLocaleString("en-US"))}<path d="${fl}" fill="none" stroke="#ff3b5c" stroke-width="1.2" stroke-dasharray="3 3"/><path d="${ln}L${f(X(cv.length-1))},${H-pb}L${f(X(0))},${H-pb}Z" fill="url(#eg)"/><path d="${ln}" fill="none" stroke="${col}" stroke-width="2"/><text x="${pl}" y="${H-6}" fill="#6b7686" font-size="10">${DFS.format(cv[0].t)}</text><text x="${W-pr}" y="${H-6}" fill="#6b7686" font-size="10" text-anchor="end">${E.P.length} işlem · kırmızı kesikli: kayıp tabanı</text></svg>`;
 }
 function shortM(v){const a=Math.abs(v);return (v<-0.004?"−":v>0.004?"+":"")+(a>=1000?(a/1000).toFixed(1)+"K":a.toFixed(a>=100?0:2))}
 function rCal(E){
   const now=new Date();if(!calM)calM={y:now.getFullYear(),m:now.getMonth()};
   const {y,m}=calM,nd=new Date(y,m+1,0).getDate(),st=(new Date(y,m,1).getDay()+6)%7,keys=[];
   for(let d=1;d<=nd;d++)keys.push(y+"-"+pad(m+1)+"-"+pad(d));
-  const mx=Math.max(1,...keys.map(k=>E.days[k]?Math.abs(E.days[k].pnl):0)),tk=dk(Date.now());
+  const mx=Math.max(1,...keys.map(k=>E.days[k]?Math.abs(E.days[k].pnl):0)),tk=dayK(Date.now());
   let h=`<div class="calh"><button data-cal="-1">‹</button><b>${MON[m]} ${y}</b><button data-cal="1">›</button></div><div class="cal">`+["Pzt","Sal","Çar","Per","Cum","Cmt","Paz","Hafta"].map(w=>`<div class="cw">${w}</div>`).join("");
   let d=1-st,mt=0,mn=0,md=0;
   while(d<=nd){let wt=0,wn=0;
@@ -176,10 +188,10 @@ function rFil(T){
 function rowH(r){
   const n=note(r),R=r.r0>0?r.pnl/r.r0:null,d=r.d!=null?r.d:2;
   return `<div class="tr" data-k="${r.k}"><div class="t1"><span class="mut s">${DF.format(r.tc)}</span><b class="${r.dir>0?"up":"dn"}">${r.dir>0?"▲ AL":"▼ SAT"}</b><span>${r.lot.toFixed(2)} ${r.sym}</span><span class="why">${esc(r.why)}</span><b class="pnl ${cl(r.pnl)}">${money(r.pnl)}</b></div>
-<div class="t2 mut">${r.e.toFixed(d)} → ${r.x.toFixed(d)} · ${dur(r.tc-r.t)}${r.ses?" · "+r.ses:""}${R!=null?` · <span class="${cl(R)}">${rTxt(R)}</span>`:""}${r.ec?` · 🎯 ${ECN[r.ec.st]||""} ${r.ec.n}/7`:""}${n.rate?` · <span class="gd">${"★".repeat(n.rate)}</span>`:""}${(n.set||[]).length?" · #"+n.set.map(esc).join(" #"):""}${n.txt||(n.img||[]).length?" · ✎":""}</div></div>`;
+<div class="t2 mut">${r.e.toFixed(d)} → ${r.x.toFixed(d)} · ${dur(r.tc-r.t)}${r.parts&&r.parts.length>1?" · "+r.parts.length+" kapanış":""}${r.ses?" · "+r.ses:""}${R!=null?` · <span class="${cl(R)}">${rTxt(R)}</span>`:""}${r.ec?` · 🎯 ${ECN[r.ec.st]||""} ${r.ec.n}/7`:""}${n.rate?` · <span class="gd">${"★".repeat(n.rate)}</span>`:""}${(n.set||[]).length?" · #"+n.set.map(esc).join(" #"):""}${n.txt||(n.img||[]).length?" · ✎":""}</div></div>`;
 }
 function rList(){
-  const T=trades(cur),L=filt(T).reverse(),S0=stats(L);
+  const T=positions(cur),L=filt(T).reverse(),S0=stats(L);
   let h=`<div class="card">${rFil(T)}<div class="s">${S0.n} işlem · kazanma ${S0.n?S0.wr.toFixed(0)+"%":"—"} · <b class="${cl(S0.net)}">${money(S0.net)}</b> · PF ${pfTxt(S0.pf)}${S0.ar!=null?" · ort. "+rTxt(S0.ar):""}</div></div>`;
   if(!L.length)return h+`<div class="empty">${T.length?"Bu filtreye uyan işlem yok.":"Henüz kapanmış işlem yok."}</div>`;
   return h+`<div class="card">${L.slice(0,400).map(rowH).join("")}${L.length>400?'<div class="mut s">İlk 400 işlem gösteriliyor.</div>':""}</div>`;
@@ -194,7 +206,7 @@ function gtab(title,rows,byKey,order){if(!rows.length)return "";
   return `<div class="card"><h2>${title}</h2><table><tr><th></th><th>İşlem</th><th>Kazanma</th><th>Net</th><th>Ort. R</th></tr>${rows.map(g=>`<tr><td>${esc(g.k)}</td><td>${g.n}</td><td>${g.w+g.l?(g.w/(g.w+g.l)*100).toFixed(0)+"%":"—"}</td><td class="${cl(g.net)}">${money(g.net)}</td><td>${g.rn?rTxt(g.rs/g.rn):"—"}</td></tr>`).join("")}</table></div>`}
 const grTxt=s=>s.n?`${s.n} işlem · %${(s.w/s.n*100).toFixed(0)} · <span class="${cl(s.net)}">${money(s.net)}</span>`:"—";
 function rAna(){
-  const T=trades(cur),L=filt(T),S0=stats(L),tr=(a,b,c)=>`<tr><td>${a}</td><td class="${c||""}">${b}</td></tr>`;
+  const T=positions(cur),L=filt(T),S0=stats(L),tr=(a,b,c)=>`<tr><td>${a}</td><td class="${c||""}">${b}</td></tr>`;
   let h=`<div class="card">${rFil(T)}</div>`;
   if(!L.length)return h+`<div class="empty">Analiz için işlem yok.</div>`;
   h+=`<div class="card"><h2>Performans</h2><table>`+tr("İşlem",`${S0.n} (${S0.w} K · ${S0.l} Z${S0.be?" · "+S0.be+" BE":""})`)+tr("Kazanma oranı",S0.wr.toFixed(1)+"%")+
@@ -217,13 +229,14 @@ function rAna(){
     gtab("Hatalar",grp(L,r=>note(r).mis||[]))+gtab("Puan",grp(L,r=>note(r).rate?"★".repeat(note(r).rate):null),true);
 }
 function rSet(){
-  const accs=J.acc.slice().reverse().map(a=>{const T=trades(a.n),net=T.reduce((s,r)=>s+r.pnl,0);
+  const accs=J.acc.slice().reverse().map(a=>{const T=positions(a.n),net=T.reduce((s,r)=>s+r.pnl,0);
     return `<tr><td>#${a.n}${a.n===J.cur?" (aktif)":""}</td><td>${DFS.format(a.t0)}${a.t1?" – "+DFS.format(a.t1):""}</td><td>${T.length}</td><td class="${cl(net)}">${money(net)}</td></tr>`}).join("");
   return `<div class="card"><h2>Hesap kuralları</h2>
 <div class="row"><label>Hazır ayar <select id="cPre">${Object.entries(PRE).map(([k,p])=>`<option value="${k}"${C.pre===k?" selected":""}>${p.ad}</option>`).join("")}</select></label></div>
 <div class="row"><label>Kâr hedefi % <input id="cT" type="number" step="0.5" min="0" value="${C.target}"></label><label>Günlük kayıp % <input id="cD" type="number" step="0.5" min="0" value="${C.daily}"></label></div>
 <div class="row"><label>Maksimum kayıp % <input id="cM" type="number" step="0.5" min="0" value="${C.maxl}"></label><label><input id="cTr" type="checkbox"${C.trail?" checked":""}> Trailing (en yüksek bakiyeden)</label></div>
 <div class="row"><label><input id="cLk" type="checkbox"${C.lock?" checked":""}> Trailing taban başlangıç bakiyesinde durur</label></div>
+<div class="row"><label>Günlük sıfırlama saati <input id="cRh" type="number" step="1" min="0" max="23" value="${+C.rh||0}"></label><span class="mut s">Günlük kayıp, "Bugün" ve takvim bu saatte yeni güne geçer (telefon saati). Firman NY 17:00'de sıfırlıyorsa Üsküp için 23 yaz.</span></div>
 <div class="row"><label>En az işlem günü <input id="cMd" type="number" step="1" min="0" value="${C.minDays}"></label><label>Tutarlılık % (0 = yok) <input id="cC" type="number" step="5" min="0" value="${C.cons}"></label></div>
 <div class="mut s">Yüzdeler başlangıç bakiyesine göre. Blue Guardian 1-Step için kaynaklar farklı değer veriyor (kâr hedefi %9 ya da %10); kendi panelindeki kurallarla eşitle. Günlük −${fm(myDl())} $ kendi kuralın, demo hesap ayarlarından gelir.</div></div>
 <div class="card"><h2>Hesap denemeleri</h2><table><tr><th>Hesap</th><th>Tarih</th><th>İşlem</th><th>Net</th></tr>${accs}</table><div class="mut s">Demo hesabı sıfırladığında yeni deneme başlar; eski kayıtlar burada kalır.</div></div>
@@ -240,20 +253,21 @@ function saveSoon(){clearTimeout(nT);nT=setTimeout(()=>{nT=null;sv("of_jnote",N)
 addEventListener("popstate",()=>{if(!$("sh").hidden){flushNote();$("sh").hidden=true;shK=null;shDay=null;render()}});
 function openTrade(k){if(!J.tr.some(x=>x.k===k))return;shK=k;shDay=null;rTrade()}
 function rTrade(){
-  const r=J.tr.find(x=>x.k===shK);if(!r)return;
+  const r0=J.tr.find(x=>x.k===shK);if(!r0)return;const r=positions(r0.a).find(x=>x.a===r0.a&&x.id===r0.id);if(!r)return;
   const n=note(r),m=mult(r)*r.lot,R=r.r0>0?r.pnl/r.r0:null,d=r.d!=null?r.d:2,p=v=>v==null?"—":(+v).toFixed(d),
-    parts=J.tr.filter(x=>x.a===r.a&&x.id===r.id).length,risk=r.sl0!=null?Math.abs(r.e-r.sl0):null;
+    parts=r.parts.length,rS=v=>(v<0?"−":"")+Math.abs(v).toFixed(2)+"R",risk=r.sl0!=null?Math.abs(r.e-r.sl0):null;
   const chips=(f,list,sel,multi)=>list.map(v=>`<span class="chip${(multi?(sel||[]).includes(v):sel===v)?" on":""}" data-f="${f}" data-v="${esc(v)}">${esc(v)}</span>`).join("");
   let h=`<div class="shh"><b class="${r.dir>0?"up":"dn"}">${r.dir>0?"▲ AL":"▼ SAT"} ${r.lot.toFixed(2)} ${r.sym}</b><b class="${cl(r.pnl)}" style="flex:0;white-space:nowrap">${money(r.pnl)}</b><button data-x="1">✕</button></div>
 <div class="kv"><span>Açılış</span><span>${DF.format(r.t)}${r.ses?" · "+r.ses:""}</span><span>Kapanış</span><span>${DF.format(r.tc)} · ${dur(r.tc-r.t)} · ${esc(r.why)}</span>
-<span>Giriş → çıkış</span><span>${p(r.e)} → ${p(r.x)} (${(r.x-r.e)*r.dir>=0?"+":"−"}${Math.abs(r.x-r.e).toFixed(d)} puan)</span>
+<span>Giriş → ${parts>1?"ort. ":""}çıkış</span><span>${p(r.e)} → ${p(r.x)} (${(r.x-r.e)*r.dir>=0?"+":"−"}${Math.abs(r.x-r.e).toFixed(d)} puan)</span>
+${parts>1?`<span>Kapanışlar</span><span>${r.parts.map(q=>q.lot.toFixed(2)+" lot @ "+p(q.x)+" · "+esc(q.why)+" · "+money(q.pnl)).join("<br>")}</span>`:""}
 <span>SL</span><span>${r.sl0!=null?"ilk "+p(r.sl0):"yoktu"}${r.sl!=null&&r.sl!==r.sl0?" → son "+p(r.sl):""}</span>
 <span>TP</span><span>${r.tp0!=null?"ilk "+p(r.tp0):"yoktu"}${r.tp!=null&&r.tp!==r.tp0?" → son "+p(r.tp):""}</span>
 <span>Risk</span><span>${r.r0>0?fm(r.r0)+" $ · sonuç "+rTxt(R):"SL yoktu, R hesaplanmaz"}</span>
-${r.mae!=null?`<span>MAE / MFE</span><span><span class="dn">${money(r.mae*m)}</span> / <span class="up">${money(r.mfe*m)}</span>${risk?` (${(r.mae/risk).toFixed(2)}R / ${(r.mfe/risk).toFixed(2)}R)`:""}</span>`:""}</div>`;
+${r.mae!=null?`<span>MAE / MFE</span><span><span class="dn">${money(r.mae*m)}</span> / <span class="up">${money(r.mfe*m)}</span>${risk?` (${rS(r.mae/risk)} / ${rS(r.mfe/risk)})`:""}</span>`:""}</div>`;
   h+=r.ec?`<div class="lbl">Girişteki giriş kartı</div><div class="s">🎯 ${r.dir>0?"destek":"direnç"} ${p(r.ec.L)} · <b>${ECN[r.ec.st]||""} ${r.ec.n}/7</b>${r.ec.nm?` <span class="mut">(${esc(r.ec.nm)})</span>`:""}</div><div>${CK.map((c,i)=>`<span class="ck ${r.ec.ok[i]==="1"?"up":"mut"}">${r.ec.ok[i]==="1"?"✓":"✗"}${c}</span>`).join("")}</div>`
     :`<div class="mut s" style="margin-top:6px">Girişte kart kaydı yok (journal kaydedici eklenmeden önce açılmış ya da giriş kartı kapalıydı).</div>`;
-  h+=`<div class="lbl">Setup${parts>1?` <span class="mut">· notlar bu pozisyonun ${parts} kapanışında ortak</span>`:""}</div><div class="fl">${chips("set",[...SETUPS,...N.tags],n.set,true)}<span class="chip" data-f="newtag">+ etiket</span></div>
+  h+=`<div class="lbl">Setup</div><div class="fl">${chips("set",[...SETUPS,...N.tags],n.set,true)}<span class="chip" data-f="newtag">+ etiket</span></div>
 <div class="lbl">Duygu</div><div class="fl">${chips("emo",EMO,n.emo,false)}</div>
 <div class="lbl">Plana uydum mu?</div><div class="fl">${chips("rule",["Evet","Hayır"],n.rule==null?null:n.rule?"Evet":"Hayır",false)}</div>
 <div class="lbl">Hatalar</div><div class="fl">${chips("mis",MIS,n.mis,true)}</div>
@@ -264,7 +278,7 @@ ${r.mae!=null?`<span>MAE / MFE</span><span><span class="dn">${money(r.mae*m)}</s
 }
 function openDay(k){shDay=k;shK=null;rDay()}
 function rDay(){
-  const k=shDay,E=evalAcc(cur),D=E.days[k],T=E.T.filter(r=>dk(r.tc)===k).reverse(),n=N.day[k]||{},[y,m,d]=k.split("-").map(Number);
+  const k=shDay,E=evalAcc(cur),D=E.days[k],T=E.P.filter(r=>dayK(r.tc)===k).reverse(),n=N.day[k]||{},[y,m,d]=k.split("-").map(Number);
   let h=`<div class="shh"><b>${new Date(y,m-1,d).toLocaleDateString("tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</b><button data-x="1">✕</button></div>`;
   h+=D?`<div class="s">Gün: <b class="${cl(D.pnl)}">${money(D.pnl)}</b> · ${D.n} işlem · ${D.w} K / ${D.l} Z · gün içi en kötü ${money(D.low)}</div>`:'<div class="mut s">Bu gün kapanmış işlem yok.</div>';
   if(T.length)h+=`<div class="card" style="margin-top:8px">${T.map(rowH).join("")}</div>`;
@@ -302,6 +316,7 @@ $("main").addEventListener("click",e=>{const t=e.target;let x;
 $("main").addEventListener("change",e=>{const t=e.target;
   if(t.dataset.ff!=null){F[t.dataset.ff]=t.value;render();return}
   if(t.id==="cPre"){Object.assign(C,PRE[t.value],{pre:t.value});sv("of_jcfg",C);render();return}
+  if(t.id==="cRh"){const v=Math.round(num(t.value));if(v>=0&&v<=23){C.rh=v;sv("of_jcfg",C);render()}return}
   const map={cT:"target",cD:"daily",cM:"maxl",cMd:"minDays",cC:"cons"};
   if(map[t.id]){const v=num(t.value);if(isFinite(v)&&v>=0){C[map[t.id]]=v;C.pre="ozel";C.ad="Özel";sv("of_jcfg",C)}return}
   if(t.id==="cTr"){C.trail=t.checked;C.pre="ozel";C.ad="Özel";sv("of_jcfg",C)}else if(t.id==="cLk"){C.lock=t.checked;sv("of_jcfg",C)}
@@ -338,9 +353,9 @@ $("fimg").addEventListener("change",async e=>{const f=e.target.files[0];e.target
 function dl(name,txt,type){const b=new Blob([txt],{type}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
 function csv(){
   const q=v=>{const s=String(v==null?"":v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},nn=v=>v==null?"":v;
-  const H=["hesap","acilis","kapanis","sure_dk","sembol","yon","lot","giris","cikis","sl_ilk","tp_ilk","kar_zarar","R","cikis_sebebi","seans","kart","kart_kosullar","mae_usd","mfe_usd","setup","duygu","plana_uydu","hatalar","puan","not"];
-  const rows=trades(cur).map(r=>{const n=note(r),m=mult(r)*r.lot;return [r.a,iso(r.t),iso(r.tc),((r.tc-r.t)/60000).toFixed(1),r.sym,r.dir>0?"AL":"SAT",r.lot.toFixed(2),r.e,r.x,nn(r.sl0),nn(r.tp0),
-    r.pnl.toFixed(2),r.r0>0?(r.pnl/r.r0).toFixed(2):"",r.why,r.ses||"",r.ec?(ECN[r.ec.st]||"")+" "+r.ec.n+"/7":"",r.ec?r.ec.ok:"",
+  const H=["hesap","acilis","kapanis","sure_dk","sembol","yon","lot","giris","cikis","sl_ilk","tp_ilk","kar_zarar","R","cikis_sebebi","kapanis_sayisi","seans","kart","kart_kosullar","mae_usd","mfe_usd","setup","duygu","plana_uydu","hatalar","puan","not"];
+  const rows=positions(cur).map(r=>{const n=note(r),m=mult(r)*r.lot;return [r.a,iso(r.t),iso(r.tc),((r.tc-r.t)/60000).toFixed(1),r.sym,r.dir>0?"AL":"SAT",r.lot.toFixed(2),r.e,r.x,nn(r.sl0),nn(r.tp0),
+    r.pnl.toFixed(2),r.r0>0?(r.pnl/r.r0).toFixed(2):"",r.why,r.parts.length,r.ses||"",r.ec?(ECN[r.ec.st]||"")+" "+r.ec.n+"/7":"",r.ec?r.ec.ok:"",
     r.mae!=null?(r.mae*m).toFixed(2):"",r.mfe!=null?(r.mfe*m).toFixed(2):"",(n.set||[]).join("|"),n.emo||"",n.rule==null?"":n.rule?"evet":"hayir",(n.mis||[]).join("|"),n.rate||"",n.txt||""]});
   dl("journal_hesap"+cur+".csv","﻿"+[H,...rows].map(r=>r.map(q).join(",")).join("\n"),"text/csv");
 }
