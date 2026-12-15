@@ -94,8 +94,9 @@ function npDraw(R){
   const ban=typeof confOn==="function"&&confOn()&&S.zn&&S.zn.some(z=>z.cf&&!z.cf.done&&(z.cf.st==="en"||now-z.cf.t<10*60000));
   const nu=up.sort((a,b)=>a.poc-b.poc)[0],nd=dn.sort((a,b)=>b.poc-a.poc)[0];
   ctx.globalAlpha=.9;
-  if(nu)npLab("↑ nPOC "+nu.name+" "+nu.poc.toFixed(dec),PW-4,ban?78:18);
-  if(nd)npLab("↓ nPOC "+nd.name+" "+nd.poc.toFixed(dec),PW-4,HH-6);
+  // sağ kenardaki VAH/VAL/POC/VWAP kenar etiketleriyle çakışmasın diye 60 px içeride
+  if(nu)npLab("↑ nPOC "+nu.name+" "+nu.poc.toFixed(dec),PW-60,ban?78:18);
+  if(nd)npLab("↓ nPOC "+nd.name+" "+nd.poc.toFixed(dec),PW-60,HH-6);
   ctx.restore();
 }
 const _drawLevelsNP=drawLevels;
