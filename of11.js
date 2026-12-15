@@ -32,7 +32,7 @@ function openWs(subs,kind,posts){
       if(Array.isArray(arr)&&histCandles==null){histCandles=arr;tryReady()}
       return;
     }
-    if(m.channel!=="l2Book"&&m.channel!=="trades")return;
+    if(m.channel!=="l2Book"&&m.channel!=="trades"&&m.channel!=="bbo")return;
     const t=Date.now();
     // geçmiş ve kayıtlı oturum hazır olana kadar canlı mesajlar sırayla bekletilir
     if(!S.ready){liveQ.push([kind,m,t]);if(kind==="fine")tryReady();return}
@@ -46,12 +46,24 @@ function handleMsg(kind,m,t){
   if(m.channel==="l2Book"&&m.data&&m.data.levels){
     const L=m.data.levels,b=L[0].map(l=>({px:+l.px,sz:+l.sz})),a=L[1].map(l=>({px:+l.px,sz:+l.sz}));
     if(kind==="fine")onFine(b,a,t);else onCoarse(b,a,t);
-    if(S.mode==="live")setStatus("Canlı: "+srcLabel()+(S.histInfo?" · "+S.histInfo:""),"live");
+    if(S.mode==="live")setStatus("Canlı: "+srcLabel()+(S.bboOn?" · hızlı fiyat":"")+(S.histInfo?" · "+S.histInfo:""),"live");
+  }else if(m.channel==="bbo"&&m.data&&Array.isArray(m.data.bbo)){
+    // en iyi alış/satış her blokta gelir (defter en fazla 0.5 sn'de bir): fiyat ve demo dolumları gecikmesin
+    const q=m.data.bbo;if(!q[0]||!q[1])return;const b=+q[0].px,a=+q[1].px;
+    if(b>0&&a>b){S.bb=b;S.ba=a;S.bboOn=true;fastQ()}
   }else if(m.channel==="trades"&&Array.isArray(m.data)){
     const arr=m.data.slice().sort((p,q)=>p.time-q.time);
-    const mid=S.bb!=null?(S.bb+S.ba)/2:null;for(const tr of arr)if(!(tr.time<=S.skipT)&&!(mid&&Math.abs(+tr.px/mid-1)>0.05))onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");
+    const mid=S.bb!=null?(S.bb+S.ba)/2:null;let lt=null;
+    for(const tr of arr)if(!(tr.time<=S.skipT)&&!(mid&&Math.abs(+tr.px/mid-1)>0.05)){onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");lt=tr}
+    // işlem defterin ötesinde gerçekleştiyse en iyi fiyat da oraya kaymıştır (bir sonraki defteri bekleme)
+    if(lt&&S.bb!=null&&S.tick){const px=+lt.px,tk=S.tick,d=decimals(tk);let ch=false;
+      if(lt.side==="B"&&px>S.ba){S.ba=px;if(S.bb>=px)S.bb=+(px-tk).toFixed(d);ch=true}
+      else if(lt.side!=="B"&&px<S.bb){S.bb=px;if(S.ba<=px)S.ba=+(px+tk).toFixed(d);ch=true}
+      if(ch)fastQ()}
   }
 }
+// demo paneldeki AL/SAT düğmelerinin fiyatı her güncellemede yenilenir (panel 250 ms'de bir yeniliyor)
+function fastQ(){const eb=$("aBid");if(!eb||!eb.offsetParent||S.bb==null)return;const d=decimals(S.tick||0.01);eb.textContent=S.bb.toFixed(d);const ea=$("aAsk");if(ea)ea.textContent=S.ba.toFixed(d)}
 
 /* ---- gerçek geçmiş + kayıtlı oturum ---- */
 const INFO_URL="https://api.hyperliquid.xyz/info",SAVE_MS=30*60*1000;
