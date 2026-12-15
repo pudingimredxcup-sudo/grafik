@@ -20,6 +20,26 @@ function jrSave(){if(!JR.J)return;try{localStorage.setItem("of_jrnl",JSON.string
 function jrEc(dir){try{if(typeof EC==="undefined"||!EC.sides)return null;const o=EC.sides.find(z=>z.s===dir);if(!o)return null;
   return {st:o.st,n:o.n,L:o.L,ok:o.ok.map(x=>x[1]?1:0).join(""),nm:(o.names||[]).join(" + ")}}catch(e){return null}}
 function jrLive(){return typeof S!=="undefined"&&S.ready&&S.mode==="live"&&!(typeof RP!=="undefined"&&RP&&RP.on)}
+// girişteki piyasa bağlamı (Claude analizi için): fiyat, VWAP, POC/VAH/VAL, giriş öncesi delta, 15 dk aralık, defter dengesi, en yakın naked POC'lar
+function jrCx(te){try{const T=S.trades,dec=decimals(S.tick||1),r=v=>v==null||!isFinite(v)?null:+(+v).toFixed(dec),o={px:r(S.last),bb:r(S.bb),ba:r(S.ba)};
+  if(S.vwNow){o.vw=r(S.vwNow.m);o.sd=r(S.vwNow.sd)}
+  if(S.va){o.poc=r(S.va.poc);o.vah=r(S.va.vah);o.val=r(S.va.val)}
+  if(T&&T.length){let d1=0,d5=0,hi=-Infinity,lo=Infinity;
+    for(let i=lowerBound(T,te-15*60000);i<T.length&&T[i].t<=te;i++){const x=T[i];if(x.px>hi)hi=x.px;if(x.px<lo)lo=x.px;
+      if(x.t>=te-300000){const q=x.buy?x.sz:-x.sz;d5+=q;if(x.t>=te-60000)d1+=q}}
+    o.d1=+d1.toFixed(3);o.d5=+d5.toFixed(3);if(hi>=lo){o.hi15=r(hi);o.lo15=r(lo)}
+    const c=T[T.length-1].c;if(c!=null)o.cvd=+(+c).toFixed(2)}
+  if(S.fine){let bs=0,as=0;for(const l of S.fine.b)bs+=l.sz;for(const l of S.fine.a)as+=l.sz;if(bs+as>0)o.imb=Math.round((bs-as)/(bs+as)*100)}
+  if(typeof NP!=="undefined"&&NP.list&&S.last!=null)o.np=NP.list.slice().sort((a,b)=>Math.abs(a.poc-S.last)-Math.abs(b.poc-S.last)).slice(0,3).map(d=>({p:d.poc,n:d.name}));
+  return o}catch(e){return null}}
+// girişten 15 dk önceden kapanışa kadar mum yolu: {s: başlangıç ms, tf: sn, b: [[açılış,yüksek,düşük,kapanış,alış hacmi,satış hacmi] | null]}
+function jrBars(t0,t1){try{const T=S.trades;if(!T||!T.length)return null;const from=t0-15*60000,tf=t1-from>4*3600000?300000:60000,dec=decimals(S.tick||1);
+  const s=Math.floor(from/tf)*tf,n=Math.min(300,Math.floor((t1-s)/tf)+1),b=new Array(n).fill(null);
+  for(let i=lowerBound(T,s);i<T.length&&T[i].t<=t1;i++){const x=T[i],j=Math.floor((x.t-s)/tf);if(j<0||j>=n)continue;let c=b[j];
+    if(!c)c=b[j]=[x.px,x.px,x.px,x.px,0,0];if(x.px>c[1])c[1]=x.px;if(x.px<c[2])c[2]=x.px;c[3]=x.px;if(x.buy)c[4]+=x.sz;else c[5]+=x.sz}
+  if(!b.some(Boolean))return null;
+  for(const c of b)if(c){for(let q=0;q<4;q++)c[q]=+c[q].toFixed(dec);c[4]=+c[4].toFixed(3);c[5]=+c[5].toFixed(3)}
+  return {s,tf:tf/1000,b}}catch(e){return null}}
 
 function jrSync(){
   const s=ACC.st;if(!s)return;const J=jrLoad(),now=Date.now();let ch=false;
@@ -34,7 +54,7 @@ function jrSync(){
   const T=typeof S!=="undefined"?S.trades:[],lv=jrLive();
   for(const p of s.pos){let k=J.tk[p.id];
     if(!k){k=J.tk[p.id]={t:p.t,g:p.g||0,sl0:p.sl,tp0:p.tp,sl:p.sl,tp:p.tp,mae:0,mfe:0,chk:p.t,
-      ec:now-p.t<15000?jrEc(p.dir):null,ses:jrSes(p.t)};ch=true}
+      ec:now-p.t<15000?jrEc(p.dir):null,cx:now-p.t<15000&&lv&&p.sym===SYMB?jrCx(p.t):null,ses:jrSes(p.t)};ch=true}
     if(k.sl!==p.sl||k.tp!==p.tp){k.sl=p.sl;k.tp=p.tp;ch=true}
     if(lv&&p.sym===SYMB&&T.length){
       for(let i=lowerBound(T,k.chk);i<T.length;i++){const v=(T[i].px-p.e)*p.dir;if(v<k.mae){k.mae=v;JR.dirty=true}if(v>k.mfe){k.mfe=v;JR.dirty=true}}
@@ -47,10 +67,13 @@ function jrSync(){
       const v=(h.x-h.e)*h.dir;if(v<k.mae)k.mae=v;if(v>k.mfe)k.mfe=v}
     J.tr.push({k:key,a:J.cur,id:h.id,g:k.g||0,sym:h.sym,d:h.d,dir:h.dir,lot:h.lot,e:h.e,x:h.x,t:h.t,tc:h.tc,pnl:h.pnl,why:h.why,r0:h.r0||0,
       sl0:k.sl0!=null?k.sl0:null,tp0:k.tp0!=null?k.tp0:null,sl:k.sl!=null?k.sl:null,tp:k.tp!=null?k.tp:null,
-      mae:k.mae!=null?k.mae:null,mfe:k.mfe!=null?k.mfe:null,ec:k.ec||null,ses:k.ses||jrSes(h.t),m:jrMult(h.sym)});
+      mae:k.mae!=null?k.mae:null,mfe:k.mfe!=null?k.mfe:null,ec:k.ec||null,cx:k.cx||null,ses:k.ses||jrSes(h.t),m:jrMult(h.sym),
+      px:lv&&h.sym===SYMB?jrBars(h.t,h.tc):null});
     JR.keys.add(key);ch=true;
     if(!s.pos.some(p=>p.id===h.id))delete J.tk[h.id]}
   if(J.tr.length>5000)J.tr.splice(0,J.tr.length-5000);
+  // mum yolları telefonda sadece son 150 kapanış için tutulur (eskiler kaydedicide kalır)
+  if(ch){let c=0;for(let i=J.tr.length-1;i>=0;i--)if(J.tr[i].px&&++c>150)delete J.tr[i].px}
   if(ch||(JR.dirty&&now-JR.st>10000))jrSave();
   // canlı varlık görüntüsü (journal'daki "Varlık" ve açık pozisyonlar için)
   if(now-JR.lt>2000){JR.lt=now;let op=0;
