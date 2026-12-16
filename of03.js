@@ -35,10 +35,10 @@ function detectBreakouts(t){
       if(prev>=lo&&px<lo&&ok&&!throttled("rngD",t,30000))pushEvent({t,px:lo,type:"bo",dir:-1,text:"▼ Kırılım: "+$("boLook").value+" dk aralık dibi "+lo,short:"dip"});
     }
   }
-  const va=S.va;
+  const va=S.va,vf=p=>p.toFixed(decimals(S.tick||1));
   if(va&&t-S.firstT>=120000){
-    if(prev<=va.vah&&px>va.vah&&!throttled("vah",t,30000))pushEvent({t,px:va.vah,type:"bo",dir:1,text:"▲ VAH yukarı kırıldı "+va.vah,short:"VAH"});
-    if(prev>=va.val&&px<va.val&&!throttled("val",t,30000))pushEvent({t,px:va.val,type:"bo",dir:-1,text:"▼ VAL aşağı kırıldı "+va.val,short:"VAL"});
+    if(prev<=va.vah&&px>va.vah&&!throttled("vah",t,30000))pushEvent({t,px:va.vah,type:"bo",dir:1,text:"▲ VAH yukarı kırıldı "+vf(va.vah),short:"VAH"});
+    if(prev>=va.val&&px<va.val&&!throttled("val",t,30000))pushEvent({t,px:va.val,type:"bo",dir:-1,text:"▼ VAL aşağı kırıldı "+vf(va.val),short:"VAL"});
   }
 }
 const EVC={bo:null,big:"#ffffff",wall:null,pull:"#ffa94d",abs:"#7ee8fa"};
