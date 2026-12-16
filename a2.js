@@ -29,6 +29,7 @@ async function fetchHist(src, iv, count){
 }
 
 let bars = [], tfSec = 900, src = null, lastUpdate = null, liveOk = false;
+let lastMsg = 0; // son canlı mumun geldiği an: bağlantı açık görünse de veri gelmiyorsa yedek yenileme çalışır
 let ws = null, reconnectT = null, pollT = null, pingT = null, emaT = null;
 function stopLive(){
   clearTimeout(reconnectT); clearInterval(pollT); clearInterval(pingT); liveOk = false;
@@ -43,16 +44,17 @@ function applyBar(b){
 }
 function startLive(s, iv, seq){
   stopLive();
-  const url = s.kind==='binance' ? `wss://fstream.binance.com/ws/${s.sym.toLowerCase()}@kline_${iv}` : 'wss://api.hyperliquid.xyz/ws';
+  const url = s.kind==='binance' ? `wss://fstream.binance.com/market/ws/${s.sym.toLowerCase()}@kline_${iv}` : 'wss://api.hyperliquid.xyz/ws';
   try{ ws = new WebSocket(url); }catch(e){ ws = null; }
   if(ws){
     ws.onopen = () => {
       if(s.kind==='hl'){ ws.send(JSON.stringify({method:'subscribe', subscription:{type:'candle', coin:s.sym, interval:iv}})); pingT = setInterval(() => { try{ ws.send('{"method":"ping"}'); }catch(e){} }, 30000); }
-      liveOk = true; showDataStatus();
+      fillGap(s, iv, seq);
     };
     ws.onmessage = ev => {
       if(seq !== loadSeq) return;
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
+      if((m.e==='kline' && m.k) || (m.channel==='candle' && m.data)){ lastMsg = Date.now(); liveOk = true; }
       if(m.e==='kline' && m.k) applyBar(mk(m.k.t, m.k.o, m.k.h, m.k.l, m.k.c, m.k.v, m.k.V));
       else if(m.channel==='candle' && m.data){
         const list = Array.isArray(m.data) ? m.data : [m.data];
@@ -60,13 +62,31 @@ function startLive(s, iv, seq){
       }
       showDataStatus();
     };
-    ws.onclose = () => { liveOk = false; clearInterval(pingT); if(seq===loadSeq){ showDataStatus(); reconnectT = setTimeout(() => startLive(s, iv, seq), 5000); } };
+    ws.onclose = () => { liveOk = false; markGap(); clearInterval(pingT); if(seq===loadSeq){ showDataStatus(); reconnectT = setTimeout(() => startLive(s, iv, seq), 5000); } };
   }
   // REST fallback while the socket is down
-  pollT = setInterval(async () => {
-    if(liveOk || document.hidden || seq!==loadSeq) return;
-    try{ const nb = await fetchHist(s, iv, 3); if(seq===loadSeq){ nb.forEach(applyBar); showDataStatus(); } }catch(e){}
+  pollT = setInterval(() => {
+    if(liveOk && Date.now() - lastMsg > 40000){ liveOk = false; showDataStatus(); }
+    if(!liveOk || gapT!=null) fillGap(s, iv, seq);
   }, 15000);
+}
+// son mumdan bugüne eksik mumları tamamlar (kopma, telefon kilidi, yedek yenileme); görünüm yerinde kalır
+let gapBusy = 0, gapT = null; // gapT: kopmadan önceki son mum; doldurma başarılı olana kadar saklanır
+const markGap = () => { if(gapT==null && bars.length) gapT = bars[bars.length-1].time; };
+async function fillGap(s, iv, seq){
+  markGap();
+  if(!bars.length || document.hidden || seq!==loadSeq || gapBusy===seq) return;
+  const nowT = mk(Date.now(), 0, 0, 0, 0, 0, null).time, n = Math.min(1500, Math.max(3, Math.ceil((nowT - gapT)/tfSec) + 3));
+  gapBusy = seq;
+  try{
+    const nb = await fetchHist(s, iv, n); if(seq!==loadSeq) return;
+    const m = new Map(bars.map(b => [b.time, b])), end = bars[bars.length-1].time;
+    let old = false;
+    for(const b of nb){ const p = m.get(b.time); if(p && b.vol < p.vol) continue; if(b.time < end && !(p && p.close===b.close && p.high===b.high && p.low===b.low && p.vol===b.vol)) old = true; m.set(b.time, b); }
+    if(old){ bars = [...m.values()].sort((a,b) => a.time-b.time); series.setData(bars); applyEMAs(); updatePx(); dirty = true; }
+    else nb.forEach(b => { if(m.get(b.time) === b) applyBar(b); });
+    gapT = null; lastUpdate = new Date(); showDataStatus();
+  }catch(e){} finally{ if(gapBusy===seq) gapBusy = 0; }
 }
 let loadSeq = 0;
 async function load(){
@@ -91,7 +111,7 @@ async function load(){
       : 'Veri alınamadı, ⟳ ile tekrar dene — ' + errs.join(' | '), true);
     dirty = true; return;
   }
-  bars = got; lastUpdate = new Date();
+  bars = got; gapT = null; lastUpdate = new Date();
   series.setData(bars); applyEMAs(); updatePx();
   chart.timeScale().setVisibleLogicalRange({from: Math.max(0,bars.length-120), to: bars.length+10});
   setMode('cursor');
@@ -105,4 +125,11 @@ function showDataStatus(){
   const off = +S.off[S.sym] ? ` · fark ${S.off[S.sym] > 0 ? '+' : ''}${S.off[S.sym]}` : '';
   setStatus(`${src.name} · ${TFS.find(x=>x[0]===S.tf)[1]} · ${liveOk ? '● canlı' : '○ 15 sn yenileme'} · ${t}${off}`);
 }
-document.addEventListener('visibilitychange', () => { if(!document.hidden && src && !liveOk) load(); });
+let hidT = 0;
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ hidT = Date.now(); markGap(); return; }
+  if(!src || !bars.length){ load(); return; }
+  if(liveOk && Date.now() - hidT < 10000 && Date.now() - lastMsg < 15000) return;
+  // uzun süre arka planda kaldıysa soket ölü olabilir: yenisi açılır, aradaki mumlar tamamlanır
+  startLive(src, S.tf, loadSeq); fillGap(src, S.tf, loadSeq);
+});

@@ -95,7 +95,7 @@ const ACC={st:null,R:null,lines:[],drag:null,sig:"",hsig:"",msgT:null};
       for(const p of s.pos.slice()){
         if(p.sym!==SYMB)continue;
         let hit=0,x=null,th=0;
-        if(n&&p.chk<T[0].t)for(const c of S.cols){if(!c.hist||c.t<=p.chk||c.t>T[0].t)continue;
+        if(n&&p.chk<T[0].t)for(const c of S.cols){if(!c.hist||c.t-60000<p.chk||c.t>T[0].t)continue;
           const a=p.sl!=null&&(p.dir>0?c.lo<=p.sl:c.hi>=p.sl),b=p.tp!=null&&(p.dir>0?c.hi>=p.tp:c.lo<=p.tp);
           if(a||b){hit=a?-1:1;x=a?p.sl:p.tp;th=c.t;break}}
         if(!hit)for(let i=lowerBound(T,p.chk+1);i<n;i++){const r=T[i];
@@ -274,6 +274,10 @@ const ACC={st:null,R:null,lines:[],drag:null,sig:"",hsig:"",msgT:null};
   SFX.ac=function(){const t=AC.currentTime;bell(1175,t,0.8);bell(1568,t+0.14,0.9)};
   VIB.ac=[50,30,50,30,50];
 
+  // uygulama iki yerde açıksa (ana ekran + Chrome) hesap ortak kalır: öbür sekmenin yazdığı son durum alınır
+  addEventListener("storage",e=>{if(e.key!==KEY||!e.newValue)return;ACC.st=load();ACC.sig="";ACC.hsig="";
+    const c=cf();for(const [id,k] of [["aLot","lot"],["aSL","sl"],["aTP","tp"],["aTP2","tp2"],["aRisk","risk"],["aB0","bal0"],["aDL","dl"],["aMU","mUS"],["aMX","mXAU"],["aCom","com"]])$(id).value=c[k]==null?"":c[k];
+    $("a2p").checked=!!c.two;ui()});
   setInterval(tick,250);
   ui();
 })();

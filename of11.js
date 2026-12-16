@@ -34,6 +34,9 @@ function openWs(subs,kind,posts){
     }
     if(m.channel!=="l2Book"&&m.channel!=="trades"&&m.channel!=="bbo")return;
     const t=Date.now();
+    // bağlantı 12 sn'den uzun koptuysa arada kaçan işlemler kaydediciden alınır (yoksa VWAP/POC/CVD eksik kalır)
+    if(kind==="fine"&&S.ready&&S.mode==="live"){const g=S.lmT?t-S.lmT:0,rc=S.rc;S.lmT=t;S.rc=false;
+      if(rc&&g>12000&&S.cl&&t-(S.rdT||0)>60000){openLive(true);return}}
     // geçmiş ve kayıtlı oturum hazır olana kadar canlı mesajlar sırayla bekletilir
     if(!S.ready){liveQ.push([kind,m,t]);if(kind==="fine")tryReady();return}
     handleMsg(kind,m,t);
@@ -54,7 +57,8 @@ function handleMsg(kind,m,t){
   }else if(m.channel==="trades"&&Array.isArray(m.data)){
     const arr=m.data.slice().sort((p,q)=>p.time-q.time);
     const mid=S.bb!=null?(S.bb+S.ba)/2:null;let lt=null;
-    for(const tr of arr)if(!(tr.time<=S.skipT)&&!(mid&&Math.abs(+tr.px/mid-1)>0.05)){onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");lt=tr}
+    const seen=S.tids||(S.tids=new Set());if(seen.size>6000)S.tids=new Set([...seen].slice(-3000));
+    for(const tr of arr)if(!(tr.time<=S.skipT)&&!(tr.tid!=null&&S.tids.has(tr.tid))&&!(mid&&Math.abs(+tr.px/mid-1)>0.05)){if(tr.tid!=null)S.tids.add(tr.tid);onTrade(tr.time,+tr.px,+tr.sz,tr.side==="B");lt=tr}
     // işlem defterin ötesinde gerçekleştiyse en iyi fiyat da oraya kaymıştır (bir sonraki defteri bekleme)
     if(lt&&S.bb!=null&&S.tick){const px=+lt.px,tk=S.tick,d=decimals(tk);let ch=false;
       if(lt.side==="B"&&px>S.ba){S.ba=px;if(S.bb>=px)S.bb=+(px-tk).toFixed(d);ch=true}
@@ -76,6 +80,23 @@ function candleReq(coin){const now=Date.now();return {type:"candleSnapshot",req:
 /* ---- 7/24 bulut kaydedici (Cloudflare): telefon kapalıyken de kaydedilen order flow ---- */
 const REC_DEF="https://xyzflow-rec.pudingimredxcup.workers.dev",DETAIL_MS=25*60000;
 function recUrl(){let u="";try{u=localStorage.getItem("of_rec")||""}catch(e){}u=(u||REC_DEF).trim().replace(/\/+$/,"");return /^https:\/\/[^\s]+$/.test(u)?u:""}
+// kaydedici yeniden bağlanınca borsa son işlemleri tekrar gönderebilir: geliş sırasına göre geriye düşen VE aynısı
+// zaten kayıtlı olan işlem atılır (aynı milisaniyedeki gerçek eş dolumlar kalır)
+function dedupEv(ev){const K=new Set();let mx=-Infinity;
+  return ev.filter(e=>{if(!Array.isArray(e)||e[0]!=="T")return true;const k=e[1]+"|"+e[2]+"|"+e[3]+"|"+e[4];
+    if(e[1]<mx&&K.has(k))return false;K.add(k);if(e[1]>mx)mx=e[1];return true})}
+// kayıttaki 4 dk'dan uzun boşluklar (kaydedici kapalıyken ya da bir parça inmediğinde) 1 dk mumlarla doldurulur
+const HOLE_MS=240000;
+function playEvs(evs,cs,cut,now){
+  let i0=0,nh=0;
+  for(let i=1;i<=evs.length;i++){
+    if(i<evs.length&&evs[i][1]-evs[i-1][1]<=HOLE_MS)continue;
+    simulate(evs.slice(i0,i),cut);i0=i;if(i===evs.length)break;
+    const a=evs[i-1][1],b=evs[i][1],lc=S.cols.length?S.cols[S.cols.length-1].t:-Infinity;
+    for(const c of cs)if(c.t>a&&c.T<b){addHist(c,c.T<=lc||c.T<now-HIST_MS);nh++}
+  }
+  return nh;
+}
 // parça parça çekilir: son 4 sa 15 sn'lik defterle, 4–24 sa 1 dk, daha eskisi 2 dk (işlemler fiyat başına toplanmış)
 function loadCloud(coin){
   const u=recUrl();if(!u)return Promise.resolve(null);
@@ -85,7 +106,7 @@ function loadCloud(coin){
   for(let e=b24;e>f;){const s=Math.max(f,e-24*H);segs.push([s,e,120000]);e=s}
   const one=([s,e,st],i)=>Promise.race([
     fetch(u+"/ev?coin="+encodeURIComponent(coin)+"&from="+s+"&to="+e+"&detail="+(now-DETAIL_MS)+(st?"&step="+st:"")).then(r=>r.ok?r.json():null)
-      .then(d=>d&&Array.isArray(d.ev)?d.ev.filter(x=>Array.isArray(x)&&x[1]>=s&&x[1]<e):null).catch(()=>null),
+      .then(d=>d&&Array.isArray(d.ev)?(st?d.ev:dedupEv(d.ev)).filter(x=>Array.isArray(x)&&x[1]>=s&&x[1]<e):null).catch(()=>null),
     new Promise(res=>setTimeout(()=>res(null),i?30000:9000))]);
   return Promise.all(segs.map(one)).then(L=>{
     if(!L[0])return null;
@@ -103,19 +124,20 @@ function tryReady(){
   sessInit(now);
   const rStart=evs.length?evs[0][1]:Infinity,rEnd=evs.length?evs[evs.length-1][1]:-Infinity;
   const cs=histCandles.map(c=>({t:+c.t,T:+c.T,o:+c.o,h:+c.h,l:+c.l,c:+c.c,v:+c.v})).filter(c=>isFinite(c.t)&&isFinite(c.c)).sort((p,q)=>p.t-q.t);
-  let nh=0;
+  let nh=0,hole=0;
   for(const c of cs)if(c.T<rStart&&c.T<=now){if(c.T<now-HIST_MS)addHist(c,true);else{addHist(c);nh++}}
-  if(evs.length){simulate(evs,now-DETAIL_MS);S.skipT=rEnd;
+  if(evs.length){hole=playEvs(evs,cs,now-DETAIL_MS,now);S.skipT=rEnd;
     for(const c of cs)if(c.t>rEnd&&c.T<=now){addHist(c);nh++}}
   SILENT=false;
   const parts=[];
   if(nh)parts.push("geçmiş "+(nh>=60?(nh/60).toFixed(1)+" sa":nh+" dk")+" (1 dk mum)");
-  else parts.push("geçmiş alınamadı");
+  else if(!evs.length)parts.push("geçmiş alınamadı");
   if(evs.length){const mm=(rEnd-rStart)/60000,d=mm<1?"<1 dk":mm>=60?(mm/60).toFixed(1)+" sa":mm.toFixed(0)+" dk";parts.push(useCloud?"kaydedici "+d:"önceki oturum "+d+" geri yüklendi")}
-  else if(recUrl())parts.push("kaydediciye ulaşılamadı");
+  else if(recUrl()&&srcFor()!=="bn")parts.push("kaydediciye ulaşılamadı");
+  if(hole)parts.push("kayıttaki "+hole+" dk boşluk mumla dolduruldu");
   if(PSES[$("pstart").value])parts.push("profil: "+PSES[$("pstart").value][3]);
   S.histInfo=parts.join(" · ");
-  S.ready=true;HM.dirty=true;GR.ver=-1;FP.ver=-1;
+  S.ready=true;S.cl=useCloud;S.rdT=now;HM.dirty=true;GR.ver=-1;FP.ver=-1;
   const q=liveQ;liveQ=[];for(const [kind,m,t] of q)handleMsg(kind,m,t);
 }
 // oturum telefona kaydedilir (IndexedDB); erişilemezse sessizce atlanır

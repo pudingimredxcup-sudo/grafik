@@ -81,6 +81,8 @@ function jrSync(){
       pnl=q==null?0:(q-p.e)*p.dir*p.lot*jrMult(p.sym);op+=pnl;return {id:p.id,sym:p.sym,dir:p.dir,lot:p.lot,e:p.e,sl:p.sl,tp:p.tp,d:p.d,pnl}});
     try{localStorage.setItem("of_jlive",JSON.stringify({t:now,a:J.cur,bal:s.bal,op,pos,live:lv}))}catch(e){}}
 }
+addEventListener("storage",e=>{if(e.key==="of_jrnl"){JR.J=null;JR.dirty=false}});
+addEventListener("pageshow",e=>{if(e.persisted){JR.J=null;JR.dirty=false}});
 setInterval(()=>{try{jrSync()}catch(e){}},1000);
 addEventListener("pagehide",()=>{try{jrSync();jrSave()}catch(e){}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)try{jrSync();jrSave()}catch(e){}});

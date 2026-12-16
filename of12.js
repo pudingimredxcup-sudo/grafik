@@ -19,7 +19,7 @@ function openLive(reset){
       .then(r=>r.json()).then(a=>{if(g===LG&&Array.isArray(a)&&histCandles==null){histCandles=a;tryReady()}}).catch(()=>{});
     clearTimeout(histTimer);histTimer=setTimeout(()=>{if(g===LG&&histCandles==null){histCandles=[];tryReady()}},7000);
   }
-  S.mode="live";userStop=false;lastRx=Date.now();S.bboOn=false;
+  S.mode="live";userStop=false;lastRx=Date.now();S.bboOn=false;if(!reset)S.rc=true;
   setStatus((S.ready?"Yeniden bağlanıyor: ":"Bağlanıyor, geçmiş yükleniyor: ")+srcLabel()+" ...","");
   if(bn){bnOpen();$("go").textContent="Durdur";return}
   wsF=openWs([{type:"l2Book",coin},{type:"trades",coin},{type:"bbo",coin}],"fine",
