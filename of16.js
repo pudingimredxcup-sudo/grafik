@@ -31,8 +31,11 @@ function calcNodes(){
   for(const k of S.profH.keys()){if(k<kMin)kMin=k;if(k>kMax)kMax=k}
   const n=kMax-kMin+1;if(!(n>=30)||n>40000)return;
   const b=Math.max(1,Math.round(n/140)),nb=Math.ceil(n/b),raw=new Float64Array(nb),v=new Float64Array(nb),W=[1,2,3,2,1];
-  for(const [k,e] of S.prof)raw[Math.floor((k-kMin)/b)]+=e.b+e.s;
-  for(const [k,s] of S.profH)raw[Math.floor((k-kMin)/b)]+=s;
+  const f=new Float64Array(n);
+  for(const [k,e] of S.prof)f[k-kMin]+=e.b+e.s;
+  for(const [k,s] of S.profH)f[k-kMin]+=s;
+  if(self.capSpikes)capSpikes(f);
+  for(let i=0;i<n;i++)raw[Math.floor(i/b)]+=f[i];
   for(let i=0;i<nb;i++){let s=0,w=0;for(let j=-2;j<=2;j++){const q=i+j;if(q<0||q>=nb)continue;s+=raw[q]*W[j+2];w+=W[j+2]}v[i]=s/w}
   let mx=0;for(let i=0;i<nb;i++)if(v[i]>mx)mx=v[i];if(!(mx>0))return;
   const r=Math.max(3,Math.round(nb/28)),pk=[];
