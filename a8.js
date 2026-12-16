@@ -17,13 +17,21 @@ async function vpCompute(d){
   if(!lt){ lt = bars.filter(b => b.time>=start && b.time<end).map(b => ({o:b.open, h:b.high, l:b.low, c:b.close, v:b.vol||0, tb:b.tb})); }
   if(!lt.length) throw new Error('aralıkta mum yok');
   const res = computeVP(lt, Math.max(4, Math.min(200, +S.vpRows||24)), Math.max(0.1, Math.min(1, (+S.vpVA||70)/100)));
-  res.ltf = used; res.n = lt.length; res.taker = lt.every(b=>b.tb!=null); return res;
+  res.ltf = used; res.endMs = endMs; res.n = lt.length; res.taker = lt.every(b=>b.tb!=null); return res;
 }
 function vpKey(d){ return [S.sym, S.tz, S.off[S.sym], S.vpRows, S.vpVA, src && src.sym, d.pts.map(p=>Math.round(p.t)+':'+p.p.toFixed(5)).join('|')].join('/'); }
 function vpGet(d){
   const k = vpKey(d); let st = vpCache.get(k);
-  if(!st){ st = {status:'loading'}; vpCache.set(k, st); vpCompute(d).then(r => { st.status='ok'; st.res=r; dirty=true; }).catch(e => { st.status='err'; st.msg=e.message; dirty=true; }); }
+  if(!st){ st = {status:'loading', busy:false, at:0}; vpCache.set(k, st); }
+  // aralığın sonu henüz kapanmamış mumdaysa (ya da hesap başarısız olduysa) dakikada bir tazelenir
+  if(!st.busy && (!st.at || ((st.open || st.status==='err') && Date.now()-st.at > 60000))) vpRun(d, st);
   return st;
+}
+function vpRun(d, st){
+  st.busy = true; st.at = Date.now();
+  vpCompute(d).then(r => { st.status='ok'; st.res=r; st.open = r.endMs > st.at; })
+    .catch(e => { if(st.status!=='ok'){ st.status='err'; st.msg=e.message; } })
+    .finally(() => { st.busy = false; dirty = true; });
 }
 function vpBounds(d){
   const st = vpCache.get(vpKey(d));
