@@ -97,7 +97,7 @@ async function calc(sym,a,b,dayEnd){
   cs.forEach(c=>{c.o+=off;c.h+=off;c.l+=off;c.c+=off});
   const win=cs.filter(c=>c.t>=a&&c.t<b);if(!win.length)throw new Error("Bu aralık için veri yok (piyasa kapalı ya da çok eski tarih).");
   const H=Math.max(...win.map(c=>c.h)),L=Math.min(...win.map(c=>c.l)),R=H-L,M=(H+L)/2;
-  const done=now>=b,after=cs.filter(c=>c.t>=b);
+  const done=now>=b,after=cs.filter(c=>c.t>=b&&c.t+iv*60000<=now); // yalnızca kapanmış mumlar: kırılım kapanışla sayılır
   let st="";
   if(!done)st=`Aralık henüz bitmedi (bitiş ${hhmm(b,NY)} NY). Şimdilik: Y ${f(H,s.dp)} / D ${f(L,s.dp)}`;
   else{
