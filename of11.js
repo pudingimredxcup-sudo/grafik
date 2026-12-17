@@ -15,6 +15,10 @@ function stats(){
 }
 
 /* ================= canlı bağlantı (Hyperliquid) ================= */
+// VWAP/VAH/VAL hangi andan beri hesaplanıyor: durum satırında her zaman yazar, oturum değişince kendiliğinden yenilenir
+function psLbl(){if(S.ps==null)return "";const s=PSES[$("pstart").value];
+  if(!s||!isFinite(S.ps))return " · ⚠ VWAP/VAH/VAL seans değil, tüm veri";
+  const d=new Date(S.ps);return " · VWAP/VAH/VAL: "+s[3].replace(/ \(.*/,"")+", "+["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"][d.getDay()]+" "+hhmmss(S.ps).slice(0,5)+" başlangıçlı"}
 let wsF=null,wsC=null,userStop=true,retryT=null,pingT=null,LG=0,lastRx=0;
 function closeAll(){
   for(const w of [wsF,wsC])if(w){w.onclose=null;w.onerror=null;w.onmessage=null;try{w.close()}catch(e){}}
@@ -49,7 +53,7 @@ function handleMsg(kind,m,t){
   if(m.channel==="l2Book"&&m.data&&m.data.levels){
     const L=m.data.levels,b=L[0].map(l=>({px:+l.px,sz:+l.sz})),a=L[1].map(l=>({px:+l.px,sz:+l.sz}));
     if(kind==="fine")onFine(b,a,t);else onCoarse(b,a,t);
-    if(S.mode==="live")setStatus("Canlı: "+srcLabel()+(S.bboOn?" · hızlı fiyat":"")+(S.histInfo?" · "+S.histInfo:""),"live");
+    if(S.mode==="live")setStatus("Canlı: "+srcLabel()+(S.bboOn?" · hızlı fiyat":"")+(S.histInfo?" · "+S.histInfo:"")+psLbl(),"live");
   }else if(m.channel==="bbo"&&m.data&&Array.isArray(m.data.bbo)){
     // en iyi alış/satış her blokta gelir (defter en fazla 0.5 sn'de bir): fiyat ve demo dolumları gecikmesin
     const q=m.data.bbo;if(!q[0]||!q[1])return;const b=+q[0].px,a=+q[1].px;
@@ -135,7 +139,6 @@ function tryReady(){
   if(evs.length){const mm=(rEnd-rStart)/60000,d=mm<1?"<1 dk":mm>=60?(mm/60).toFixed(1)+" sa":mm.toFixed(0)+" dk";parts.push(useCloud?"kaydedici "+d:"önceki oturum "+d+" geri yüklendi")}
   else if(recUrl()&&srcFor()!=="bn")parts.push("kaydediciye ulaşılamadı");
   if(hole)parts.push("kayıttaki "+hole+" dk boşluk mumla dolduruldu");
-  if(PSES[$("pstart").value])parts.push("profil: "+PSES[$("pstart").value][3]);
   S.histInfo=parts.join(" · ");
   S.ready=true;S.cl=useCloud;S.rdT=now;HM.dirty=true;GR.ver=-1;FP.ver=-1;
   const q=liveQ;liveQ=[];for(const [kind,m,t] of q)handleMsg(kind,m,t);
