@@ -79,8 +79,8 @@ function wcPrice(c,now){
   else{if(S.ba<=c.px+tk/2&&!c.thru)c.thru=now;
     if(mid>=c.px+D){if(!c.away)c.away=now}else c.away=0}
 }
-function wcBook(t){
-  const W=wcS(),tk=S.tick;if(!tk||!S.fine)return;
+/* g29c: otomatik duvar eşiği ısı haritası kapalıyken de hesaplanır (önceden yalnızca ısı haritası çizilirken → kapalıyken eşik yok, duvar uyarısı hiç çıkmıyordu) */function wcAutoThr(ta){const W=wcS(),hm=$("heat"),heatOn=!!(hm&&hm.checked)&&$("view").value!=="fp";if(heatOn&&S.thrInit)return; /* ısı haritası açık: eşiği o güncelliyor */if(SILENT&&NOW()-ta>40*60000)return; /* eski geçmiş: atla (hız) */if(S.thrInit&&W.thrT&&ta-W.thrT<10000&&ta>=W.thrT)return;W.thrT=ta;const n=S.cols.length;if(n<6||S.bb==null||S.ba==null)return;let c0=n;while(c0>0&&S.cols[c0-1].t>=ta-180000)c0--; /* son 3 dk, fiyatın ±30 satırı (ısı haritasıyla aynı yöntem) */if(n-c0<6)return;thresholds(c0,n,Math.round((S.bb+S.ba)/2/S.tick)*S.tick,30,S.tick);}function wcBook(t){
+  const W=wcS(),tk=S.tick;if(!tk||!S.fine)return;try{wcAutoThr(t)}catch(e){}
   const ta=t,gap=W.lastF?ta-W.lastF:0;W.lastF=ta;
   if(gap>0&&gap<5000)W.gap+=(Math.min(gap,3000)-W.gap)*0.15;
   if(gap>3000){W.act.length=0;W.cand.clear();return}                   // veri boşluğu (eski geçmişte 15 sn'lik defter): güvenilmez
