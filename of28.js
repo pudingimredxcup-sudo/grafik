@@ -246,11 +246,11 @@ function hvTrade(t,px,sz,buy){
 function hvFinal(H,T,res,t){
   H.tests.splice(H.tests.indexOf(T),1);const n=T.n;n.test=null;n.cool=t+60000;
   if(res==="hb"||res==="db")n.brk={t,dir:T.dir};
-  const g=g29(),R=Math.round(T.R/g*10)/10,role=T.dir>0?"destek":"direnç",abs=T.into>=1.3*T.away&&T.into>0;
-  const inL=T.dir>0?"satış":"alış",awL=T.dir>0?"alış":"satış",vol="bölgede "+inL+" "+fmt(T.into)+" / "+awL+" "+fmt(T.away);
+  const g=g29(),R=Math.round(T.R/g*10)/10,role=T.dir>0?"destek":"direnç",bt=bigThr(),thin=isFinite(bt)&&bt>0&&T.into+T.away<3*bt,abs=!thin&&T.into>=1.3*T.away&&T.into>0;
+  const inL=T.dir>0?"satış":"alış",awL=T.dir>0?"alış":"satış",vol="bölgede "+inL+" "+fmt(T.into)+" / "+awL+" "+fmt(T.away)+(thin?" (hacim çok az)":"");
   const st=H.stat,det=[];let text,dir,type="hv",short;const head=T.name+" "+pxS(T.p)+": ";
   if(res==="b"){st.b++;dir=T.dir;text=head+"TUTTU → DÖNDÜ "+(T.dir>0?"▲":"▼")+R;short="HVN tuttu";
-    det.push(role+(T.re?" (kırılım sonrası tekrar test)":""),vol+(abs?" → absorpsiyon (agresif "+inL+" emildi)":T.away>T.into?" → karşı taraf savundu":""));
+    det.push(role+(T.re?" (kırılım sonrası tekrar test)":""),vol+(abs?" → absorpsiyon (agresif "+inL+" emildi)":!thin&&T.away>T.into?" → karşı taraf savundu":""));
     if(T.ext<0)det.push("en fazla "+(Math.round(-T.ext/g*10)/10)+" seviyenin ötesine sarktı")}
   else if(res==="hb"){st.hb++;dir=-T.dir;text=head+"TUTTU → KIRILDI "+(T.dir>0?"▼":"▲")+R;short="HVN kırıldı";
     det.push(role+(T.re?" (kırılım sonrası tekrar test)":"")+" "+durS(T.inZ)+" bölgede tuttu"+(T.rb>=0.4*T.R?", "+(Math.round(T.rb/g*10)/10)+" sekti":"")+", sonra geçildi (breakthrough)",vol+(abs?" → absorpsiyon kırıldı":""))}
