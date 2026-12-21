@@ -94,7 +94,7 @@ function drawLevels(R){
     if(LVL.pdKey===pdKey())LVL.pd.slice(0,nPd).forEach((d,i)=>{const al=i?.55:.9;
       add(d.vah,VA_C,1.2,[4,4],d.name+" VAH",al);add(d.val,VA_C,1.2,[4,4],d.name+" VAL",al);add(d.poc,POC_C,1.6,[9,5],d.name+" POC",al)});
   }
-  if(nodesOn){for(const p of LVL.hvn)add(p,"#ffa630",1.3,[],"HVN",.9);for(const p of LVL.lvn)add(p,"#3fd0ff",1.2,[6,4],"LVN",.9)}
+  if(nodesOn&&!self.ND31){for(const p of LVL.hvn)add(p,"#ffa630",1.3,[],"HVN",.9);for(const p of LVL.lvn)add(p,"#3fd0ff",1.2,[6,4],"LVN",.9)}
   if(!L.length)return;
   ctx.save();
   for(const o of L){o.Y=Math.round(y(o.p))+.5;ctx.globalAlpha=o.al;ctx.setLineDash(o.dash);ctx.strokeStyle=o.col;ctx.lineWidth=o.w;
