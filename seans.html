@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seans özeti</title>
+<style>
+body{background:#070b18;color:#dfe6f0;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;margin:8px}
+h2{font:bold 14px system-ui;margin:14px 0 4px;color:#ffd646}
+pre{white-space:pre;margin:0}
+.m{color:#8a95a6;font-family:system-ui}
+input,button{font:12px system-ui}
+</style>
+</head>
+<body>
+<div class="m">Kaydediciden (Ayarlar &gt; Piyasa &gt; Kaydedici) bir günün işlem akışını dakika dakika özetler. Saatler Skopje saati (UTC+1).
+<br>Gün: <input id="d" type="date"> Başlangıç <input id="a" value="15:00" size="5"> Bitiş <input id="b" value="" size="5" placeholder="şimdi"> <button id="go">Getir</button></div>
+<div id="out"></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),TZ=3600000;
+const rec=(()=>{try{return (localStorage.getItem("of_rec")||"").trim().replace(/\/+$/,"")}catch(e){return ""}})();
+const coin=new URLSearchParams(location.search).get("coin")||"xyz:XYZ100";
+const hm=t=>{const d=new Date(t+TZ);return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")};
+const f1=v=>(v>=0?"+":"")+v.toFixed(1),p=(s,n)=>String(s).padStart(n);
+const today=new Date(Date.now()+TZ).toISOString().slice(0,10);$("d").value=today;
+function sec(title,text){const h=document.createElement("h2");h.textContent=title;const pr=document.createElement("pre");pr.textContent=text;$("out").append(h,pr)}
+async function ev(from,to,step){
+  const u=rec+"/ev?coin="+encodeURIComponent(coin)+"&from="+from+"&to="+to+"&detail="+(to+86400000)+(step?"&step="+step:"");
+  const r=await fetch(u);if(!r.ok)throw new Error("kaydedici "+r.status);return (await r.json()).ev||[];
+}
+async function run(){
+  $("out").textContent="";
+  if(!rec){sec("Hata","Kaydedici adresi yok (uygulamada Ayarlar > Piyasa > Kaydedici).");return}
+  const day=Date.parse($("d").value+"T00:00:00Z")-TZ;            // Skopje gece yarısı
+  const tm=s=>{const [h,m]=s.split(":").map(Number);return day+(h*60+m)*60000};
+  const A=tm($("a").value||"15:00"),B=$("b").value?tm($("b").value):Date.now();
+  const S0=day;                                                     // seans başı NY 18:00 = Skopje 00:00 (kış)
+  sec("Durum","yükleniyor...");
+  // 1) seans başından A'ya kadar: dakikalık toplanmış (CVD tabanı + seans profili)
+  const pre=[];for(let s=S0;s<A;s+=4*3600000){const e=Math.min(A,s+4*3600000);for(const x of await ev(s,e,60000))if(x[0]==="T"&&x[1]>=s&&x[1]<e)pre.push(x)}
+  // 2) A..B: ham işlemler + 15 sn defter
+  const raw=[],books=[];for(let s=A;s<B;s+=30*60000){const e=Math.min(B,s+30*60000);for(const x of await ev(s,e,0)){if(x[1]<s||x[1]>=e)continue;if(x[0]==="T")raw.push(x);else if(x[0]==="C")books.push(x)}}
+  raw.sort((a,b)=>a[1]-b[1]);books.sort((a,b)=>a[1]-b[1]);
+  $("out").textContent="";
+  let cvd0=0,vol0=0;const prof=new Map();
+  const addP=(px,sz,buy)=>{const k=Math.round(px/5)*5;let g=prof.get(k);if(!g)prof.set(k,g={b:0,s:0});if(buy)g.b+=sz;else g.s+=sz};
+  for(const x of pre){cvd0+=x[4]?x[3]:-x[3];vol0+=x[3];addP(x[2],x[3],x[4])}
+  // dakikalık tablo
+  const M=new Map();for(const x of raw){const k=Math.floor(x[1]/60000);let g=M.get(k);if(!g)M.set(k,g={o:x[2],h:x[2],l:x[2],c:x[2],b:0,s:0,mx:0,mxs:0,n:0});
+    g.h=Math.max(g.h,x[2]);g.l=Math.min(g.l,x[2]);g.c=x[2];if(x[4])g.b+=x[3];else g.s+=x[3];g.n++;if(x[3]>g.mx){g.mx=x[3];g.mxs=x[4]}addP(x[2],x[3],x[4])}
+  let cvd=cvd0,L=["saat   açılış  yüksek   düşük kapanış   hacim   alış  satış   delta  seansCVD  enBüyük"];
+  for(const [k,g] of [...M].sort((a,b)=>a[0]-b[0])){const d=g.b-g.s;cvd+=d;
+    L.push(hm(k*60000)+" "+p(g.o.toFixed(1),8)+p(g.h.toFixed(1),8)+p(g.l.toFixed(1),8)+p(g.c.toFixed(1),8)+p((g.b+g.s).toFixed(1),8)+p(g.b.toFixed(1),7)+p(g.s.toFixed(1),7)+p(f1(d),8)+p(f1(cvd),10)+p(g.mx.toFixed(2)+(g.mxs?"A":"S"),9))}
+  sec("Seans başından "+hm(A)+"'a kadar: CVD "+f1(cvd0)+", hacim "+vol0.toFixed(0),"");
+  sec("Dakikalık akış ("+hm(A)+"–"+hm(B)+")",L.join("\n"));
+  // büyük işlemler: tek emirde en büyük %1 (en az 3)
+  const sz=raw.map(x=>x[3]).sort((a,b)=>a-b),thr=Math.max(3,sz[Math.floor(sz.length*0.99)]||3);
+  const BT=[];let last=null;
+  for(const x of raw){if(x[3]<thr)continue;if(last&&x[1]-last.t<2000&&last.side===x[4]&&Math.abs(last.px-x[2])<=5){last.sz+=x[3];last.n++;continue}last={t:x[1],px:x[2],sz:x[3],side:x[4],n:1};BT.push(last)}
+  sec("Büyük işlemler (tek işlem ≥ "+thr.toFixed(1)+", 2 sn içinde aynı yön birleşik)",BT.map(b=>hm(b.t)+":"+String(new Date(b.t).getUTCSeconds()).padStart(2,"0")+"  "+b.px.toFixed(1)+"  "+(b.side?"ALIŞ ":"SATIŞ")+p(b.sz.toFixed(1),7)+(b.n>1?"  ("+b.n+" parça)":"")).join("\n"));
+  // defter duvarları: her 5 dk, fiyatın ±80 puanı içinde en büyük 3 alış / satış seviyesi (geniş defter)
+  const W=[];let nx=Math.ceil(A/300000)*300000;
+  for(const bk of books){if(bk[1]<nx)continue;nx=Math.floor(bk[1]/300000)*300000+300000;
+    const bids=[],asks=[];for(let i=0;i<bk[2].length;i+=2)bids.push([bk[2][i],bk[2][i+1]]);for(let i=0;i<bk[3].length;i+=2)asks.push([bk[3][i],bk[3][i+1]]);
+    if(!bids.length||!asks.length)continue;const mid=(bids[0][0]+asks[0][0])/2;
+    const tb=bids.filter(b=>mid-b[0]<=80).sort((a,b)=>b[1]-a[1]).slice(0,3),ta=asks.filter(a=>a[0]-mid<=80).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const sb=bids.filter(b=>mid-b[0]<=80).reduce((s,b)=>s+b[1],0),sa=asks.filter(a=>a[0]-mid<=80).reduce((s,a)=>s+a[1],0);
+    W.push(hm(bk[1])+"  orta "+mid.toFixed(1)+"  alış:"+tb.map(b=>" "+b[0]+"×"+b[1].toFixed(0)).join("")+"  | satış:"+ta.map(a=>" "+a[0]+"×"+a[1].toFixed(0)).join("")+"  | ±80 toplam alış "+sb.toFixed(0)+" satış "+sa.toFixed(0))}
+  sec("Defter duvarları (5 dk'da bir, ±80 puan)",W.join("\n"));
+  // seans hacim profili 5 puanlık
+  const PR=[...prof].sort((a,b)=>b[0]-a[0]);const mxv=Math.max(...PR.map(([k,g])=>g.b+g.s));
+  sec("Seans hacim profili (5 puan, seans başından "+hm(B)+"'a)",PR.filter(([k,g])=>g.b+g.s>mxv*0.02).map(([k,g])=>k+p((g.b+g.s).toFixed(0),7)+p(f1(g.b-g.s),8)+"  "+"#".repeat(Math.round((g.b+g.s)/mxv*40))).join("\n"));
+}
+$("go").onclick=()=>run().catch(e=>sec("Hata",String(e)));
+</script>
+</body>
+</html>
