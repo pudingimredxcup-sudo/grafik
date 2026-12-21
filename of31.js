@@ -71,8 +71,12 @@ drawPart11=function(R){
   ctx.fillStyle="#dfe6f0";ctx.font="bold 10px system-ui";ctx.textAlign="left";
   const since=cvSince();
   if(pts.length<2){ctx.fillText("CVD seans · veri bekleniyor",4,cy0+12);return}
-  let mn=0,mx=0;for(const p of pts){if(p[1]<mn)mn=p[1];if(p[1]>mx)mx=p[1]}
-  const rg=(mx-mn)||1,cy=v=>cy0+5+(mx-v)/rg*(CH-10),zy=cy(0);
+  // ölçek: görünen aralığa göre (kısa pencerede de hareket görünsün); 0 yakınsa veya seans değişiyorsa 0 da dahil
+  let mn=Infinity,mx=-Infinity;for(const p of pts){if(p[1]<mn)mn=p[1];if(p[1]>mx)mx=p[1]}
+  const big=Math.max(Math.abs(mn),Math.abs(mx));
+  if((mn<=0&&mx>=0)||mx-mn>0.35*big||pts.some((p,i)=>i&&p[2]!==pts[i-1][2])){mn=Math.min(mn,0);mx=Math.max(mx,0)}
+  {const r=Math.max(mx-mn,0.02*big,1e-9),pad=r*0.08;mn-=pad;mx+=pad}
+  const rg=mx-mn,cy=v=>cy0+5+(mx-v)/rg*(CH-10),zy=cy(0),zIn=zy>=cy0&&zy<=cy0+CH;
   const line=new Path2D(),area=new Path2D(),cuts=[];
   let lx=-1e9,ps=null,lastX=0;
   const close=()=>{if(ps!==null){area.lineTo(lastX,zy);area.closePath()}};
@@ -84,9 +88,10 @@ drawPart11=function(R){
     if(X-lx<1&&i<pts.length-1)continue;
     line.lineTo(X,Y);area.lineTo(X,Y);lx=X;lastX=X}
   close();
-  ctx.save();ctx.beginPath();ctx.rect(0,cy0,PW,zy-cy0);ctx.clip();ctx.fillStyle="rgba(38,214,106,.28)";ctx.fill(area);ctx.restore();
-  ctx.save();ctx.beginPath();ctx.rect(0,zy,PW,cy0+CH-zy);ctx.clip();ctx.fillStyle="rgba(255,66,88,.28)";ctx.fill(area);ctx.restore();
-  ctx.fillStyle="rgba(255,255,255,.12)";ctx.fillRect(0,Math.round(zy),PW,1);
+  const zc=Math.max(cy0,Math.min(cy0+CH,zy));
+  ctx.save();ctx.beginPath();ctx.rect(0,cy0,PW,zc-cy0);ctx.clip();ctx.fillStyle="rgba(38,214,106,.28)";ctx.fill(area);ctx.restore();
+  ctx.save();ctx.beginPath();ctx.rect(0,zc,PW,cy0+CH-zc);ctx.clip();ctx.fillStyle="rgba(255,66,88,.28)";ctx.fill(area);ctx.restore();
+  if(zIn)ctx.fillStyle="rgba(255,255,255,.12)",ctx.fillRect(0,Math.round(zy),PW,1);
   ctx.save();ctx.setLineDash([3,3]);ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=1;
   for(const X of cuts){ctx.beginPath();ctx.moveTo(Math.round(X)+.5,cy0);ctx.lineTo(Math.round(X)+.5,cy0+CH);ctx.stroke()}
   ctx.restore();
