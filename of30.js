@@ -4,19 +4,26 @@
      birbirine bu mesafeden yakın HVN'ler tek HVN olur (fiyat = hacim ağırlıklı orta, birleşen aralık soluk bant);
      yakın LVN'lerden en derini kalır; bir HVN kümesinin içindeki LVN ve POC'a bu mesafeden yakın HVN çizilmez.
    SÜREKLİ OLUŞUM: profil her 4 sn'de taranır. Tepe ±8 puanda en yüksekse aday sayılır.
-     gücü (en büyük tepeye oranı) ≥ %15  → "HVN?" oluşuyor: ince kesikli, soluk
+     gücü (en büyük tepeye oranı) ≥ %15  → "HVN oluşuyor": ince kesikli, soluk (en az 2 dk sürmüş olmalı;
+                                           Ayarlar > "Oluşan node'lar": fiyata 150 puan yakınsa / hepsi / gizle)
      gücü ≥ %30                         → HVN: düz çizgi (onaylandıktan sonra %20'nin altına inene kadar HVN kalır)
      LVN aynı mantıkla (çukur/komşu tepe ≤ 0.70 oluşuyor, ≤ 0.55 LVN).
    Her seviye oluştuğu andan itibaren çizilir (başında nokta). Açılışta zaten var olan seviyelerin başlangıcı,
    günün profili 10 dk'lık adımlarla yeniden kurularak bulunur (seviyenin ilk göründüğü an; kısa aralık modunda
    o fiyattaki hacmin yarısının biriktiği an). Son 15 dk'da onaylanan seviyenin etiketi "YENİ".
    Yeni onaylanan HVN/LVN sessizce 🔔 listesine yazılır (ses yok). HVN testi ve diğer özellikler yalnızca
-   onaylı (düz çizgili) seviyeleri kullanır. En çok 6 HVN + 3 oluşan, 4 LVN + 2 oluşan gösterilir. */
+   onaylı (düz çizgili) seviyeleri kullanır. En çok 6 HVN + 2 oluşan, 4 LVN + 1 oluşan gösterilir. */
 (function(){
   const r=$("nodesW")&&$("nodesW").closest("label");
   if(r&&!$("ndMerge")){const l=document.createElement("label");
     l.innerHTML='Yakın node birleştir <select id="ndMerge"><option value="0">Kapalı</option><option value="10">10 puan (altın 1 $)</option><option value="20" selected>20 puan (altın 2 $)</option><option value="30">30 puan (altın 3 $)</option></select>';
-    r.after(l)}
+    r.after(l);
+    const f=document.createElement("label");
+    f.innerHTML='Oluşan node\'lar <select id="ndForm"><option value="near" selected>Fiyata yakınsa göster</option><option value="all">Hepsini göster</option><option value="off">Gizle</option></select>';
+    l.after(f)}
+  const fe=$("ndForm");
+  if(fe){try{const v=localStorage.getItem("of_ndForm");if(v&&fe.querySelector('option[value="'+v+'"]'))fe.value=v}catch(e){}
+    fe.addEventListener("change",()=>{try{localStorage.setItem("of_ndForm",fe.value)}catch(e){}})}
   const el=$("ndMerge");if(!el)return;
   try{const v=localStorage.getItem("of_ndMerge");if(v!=null&&el.querySelector('option[value="'+v+'"]'))el.value=v}catch(e){}
   el.addEventListener("change",()=>{try{localStorage.setItem("of_ndMerge",el.value)}catch(e){}LVL.at=0;ND.key=""});
@@ -128,7 +135,7 @@ function ndTrack(reg,list,kind,now,init){
     if(best){used.add(best);Object.assign(best,{p:q.p,s:q.s,lo:q.lo,hi:q.hi,seen:now});
       const c=best.c?q.s>=(kind==="H"?0.2:0.5):q.s>=(kind==="H"?0.3:1);
       if(c&&!best.c){best.ct=now;ndLog(best,kind,now)}best.c=c;out.push(best)}
-    else{const o={p:q.p,s:q.s,lo:q.lo,hi:q.hi,seen:now,born:init?null:now,c:q.s>=(kind==="H"?0.3:1),ct:0};
+    else{const o={p:q.p,s:q.s,lo:q.lo,hi:q.hi,seen:now,born:init?null:now,fs:init?-Infinity:now,c:q.s>=(kind==="H"?0.3:1),ct:0};
       if(o.c){o.ct=init?0:now;if(!init)ndLog(o,kind,now)}used.add(o);out.push(o)}
   }
   for(const o of reg)if(!used.has(o)&&now-o.seen<15000)out.push(o);   // birkaç saniye kaybolan seviye hemen silinmez
@@ -143,7 +150,7 @@ calcNodes=function(){
   let L=ndMergeL(F.lv,D).filter(o=>!H.some(h=>h.hi>h.lo&&o.p>=h.lo&&o.p<=h.hi));
   if(a&&a.poc!=null)L=L.filter(o=>Math.abs(o.p-a.poc)>Math.max(D/2,t));
   const top=(A,k,c,nf)=>{const s=A.slice().sort((x,y)=>y.s-x.s);return s.filter(o=>o.s>=c).slice(0,k).concat(s.filter(o=>o.s<c).slice(0,nf))};
-  H=top(H,6,0.3,3);L=top(L,4,1,2);
+  H=top(H,6,0.3,2);L=top(L,4,1,1);
   if(SILENT){   // geçmiş yüklenirken: yalnızca onaylı seviye listesi (HVN testi için)
     LVL.hvn=H.filter(o=>o.s>=0.3).map(o=>o.p);LVL.lvn=L.filter(o=>o.s>=1).map(o=>o.p);return}
   const key=ndKey(),init=ND.key!==key,now=NOW();
@@ -159,10 +166,13 @@ drawLevels=function(R){_drawLevels31(R);try{ndDraw(R)}catch(e){}};
 function ndDraw(R){
   if(!$("nodes").checked||!S.tick||ND.key!==ndKey())return;
   const {PW,HH,y,vTop,vBot,dec,x}=R,now=R.now,L=[],tn=NOW();
+  const fm=$("ndForm")?$("ndForm").value:"near",lp=S.last;
   const add=(o,kind)=>{if(o.p<vBot||o.p>vTop)return;if(o.born!=null&&o.born>now)return;
+    // oluşan (henüz onaylanmamış) node: en az 2 dk görünmüş olmalı; varsayılan olarak yalnızca fiyata 150 puan yakınsa
+    if(!o.c){if(fm==="off"||tn-(o.fs==null?-Infinity:o.fs)<120000)return;if(fm==="near"&&lp!=null&&Math.abs(o.p-lp)>150*g29())return}
     const X0=o.born==null?0:Math.max(0,Math.min(PW,x(o.born)));if(X0>=PW-2)return;
     const H=kind==="H",col=H?"#ffa630":"#3fd0ff",nw=o.c&&o.ct&&tn-o.ct<15*60000;
-    L.push({o,X0,Y:Math.round(y(o.p))+.5,col,c:o.c,H,lab:(nw?"YENİ ":"")+(H?"HVN":"LVN")+(o.c?"":"?")+" "+o.p.toFixed(dec)})};
+    L.push({o,X0,Y:Math.round(y(o.p))+.5,col,c:o.c,H,lab:(nw?"YENİ ":"")+(H?"HVN":"LVN")+(o.c?"":" oluşuyor")+" "+o.p.toFixed(dec)})};
   for(const o of ND.hvn)add(o,"H");for(const o of ND.lvn)add(o,"L");
   if(!L.length)return;
   ctx.save();
