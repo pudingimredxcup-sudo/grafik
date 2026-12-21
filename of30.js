@@ -8,7 +8,8 @@
      gücü ≥ %30                         → HVN: düz çizgi (onaylandıktan sonra %20'nin altına inene kadar HVN kalır)
      LVN aynı mantıkla (çukur/komşu tepe ≤ 0.70 oluşuyor, ≤ 0.55 LVN).
    Her seviye oluştuğu andan itibaren çizilir (başında nokta). Açılışta zaten var olan seviyelerin başlangıcı,
-   o fiyattaki hacmin yarısının biriktiği zamandır. Son 15 dk'da onaylanan seviyenin etiketi "YENİ".
+   günün profili 10 dk'lık adımlarla yeniden kurularak bulunur (seviyenin ilk göründüğü an; kısa aralık modunda
+   o fiyattaki hacmin yarısının biriktiği an). Son 15 dk'da onaylanan seviyenin etiketi "YENİ".
    Yeni onaylanan HVN/LVN sessizce 🔔 listesine yazılır (ses yok). HVN testi ve diğer özellikler yalnızca
    onaylı (düz çizgili) seviyeleri kullanır. En çok 6 HVN + 3 oluşan, 4 LVN + 2 oluşan gösterilir. */
 (function(){
@@ -93,6 +94,27 @@ function ndBorn(list,from){
     for(const e of z.ev){acc+=e[1];if(acc>=z.tot*0.5){bt=e[0];break}}
     z.o.born=bt!=null?bt:(isFinite(from)?from:null)}
 }
+// daha doğru: günün profili 10 dk'lık adımlarla yeniden kurulur; seviyenin ilk göründüğü (oluşuyor) ve onaylandığı an bulunur
+function ndBornReplay(H,L,from){
+  if(!(H.length+L.length)||!isFinite(from))return false;
+  const t=S.tick,T=S.trades,i0=lowerBound(T,from),first=i0<T.length?T[i0].t:Infinity,ev=[];
+  for(const c of S.cols){if(!c.hist||!(c.v>0)||c.t<from||c.t>first)continue;ev.push(c)}
+  ev.sort((a,b)=>a.t-b.t);
+  const end=T.length?T[T.length-1].t:NOW();if(!(end>from))return false;
+  const P=new Map(),Hm=new Map(),D=ndD(),tol=Math.max(D,4*g29()),step=Math.max(600000,(end-from)/200);
+  let ci=0,ti=i0;
+  for(let cp=from+step;cp<end+step;cp+=step){
+    for(;ci<ev.length&&ev[ci].t<=cp;ci++){const c=ev[ci],k0=Math.round(c.lo/t),k1=Math.round(c.hi/t),n=Math.max(1,k1-k0+1),per=c.v/n;
+      for(let k=k0;k<=k1;k++)Hm.set(k,(Hm.get(k)||0)+per)}
+    for(;ti<T.length&&T[ti].t<=cp;ti++){const q=T[ti],k=Math.round(q.px/t);let e=P.get(k);if(!e){e={b:0,s:0};P.set(k,e)}if(q.buy)e.b+=q.sz;else e.s+=q.sz}
+    const F=ndFind(P,Hm);if(!F)continue;const at=Math.min(cp,end);
+    const hc=ndMergeH(F.hv.filter(o=>o.s>=0.15),D),lc=ndMergeL(F.lv,D);
+    const mark=(list,cands,cth)=>{for(const o of list){if(o.born!=null&&o.ct)continue;
+      for(const q of cands)if(Math.abs(q.p-o.p)<=tol){if(o.born==null)o.born=at;if(!o.ct&&o.c&&q.s>=cth)o.ct=at;break}}};
+    mark(H,hc,0.3);mark(L,lc,1);
+  }
+  return true;
+}
 function ndLog(o,kind,now){
   const s=SILENT;SILENT=true;
   try{pushEvent({t:now,px:o.p,type:"nd",text:(kind==="H"?"Yeni HVN oluştu ":"Yeni LVN oluştu ")+pxS(o.p)})}finally{SILENT=s}
@@ -127,7 +149,8 @@ calcNodes=function(){
   const key=ndKey(),init=ND.key!==key,now=NOW();
   if(init){ND.key=key;ND.hvn=[];ND.lvn=[]}
   ND.hvn=ndTrack(ND.hvn,H,"H",now,init);ND.lvn=ndTrack(ND.lvn,L,"L",now,init);
-  if(init)ndBorn(ND.hvn.concat(ND.lvn),pr.from);
+  if(init){if(nodesWin()||!ndBornReplay(ND.hvn,ND.lvn,pr.from))ndBorn(ND.hvn.concat(ND.lvn),pr.from);
+    const miss=ND.hvn.concat(ND.lvn).filter(o=>o.born==null);if(miss.length)ndBorn(miss,pr.from)}
   LVL.hvn=ND.hvn.filter(o=>o.c).map(o=>o.p);LVL.lvn=ND.lvn.filter(o=>o.c).map(o=>o.p);
 };
 // çizim: her seviye oluştuğu andan sağ kenara
