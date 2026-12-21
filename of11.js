@@ -6,7 +6,7 @@ function stats(){
   $("stats").innerHTML=
     `<span>Son <b>${lp.toFixed(dec)}</b></span><span>Spread <b>${(S.ba-S.bb).toFixed(dec)}</b></span>`+
     `<span>Defter <b class="${imb>=0?"pos":"neg"}">${imb>=0?"+":""}${imb.toFixed(0)}%</b></span>`+
-    `<span>CVD <b class="${S.cvd>=0?"pos":"neg"}">${S.cvd>=0?"+":""}${S.cvd.toFixed(1)}</b></span>`+
+    (self.cvHead?cvHead():`<span>CVD <b class="${S.cvd>=0?"pos":"neg"}">${S.cvd>=0?"+":""}${S.cvd.toFixed(1)}</b></span>`)+
     (S.vwNow?`<span>VWAP <b>${S.vwNow.m.toFixed(dec)}</b></span>`:"")+`<span>İşlem <b>${S.count}</b></span>`;
   const mb=+$("bigThr").value;$("bigA").textContent=mb>0?"("+cEq(mb)+")":isFinite(S.bigA)?"(oto "+fmt(S.bigA)+" "+cEq(S.bigA)+")":"(oto)";
   const wt=wallThr();$("wallA").textContent=+$("wallThr").value>0?"":isFinite(wt)?"(oto "+fmt(wt)+")":"(oto)";
