@@ -49,7 +49,7 @@ drawPrep=function(R){
   }
   const portrait=W<620,fpMode=$("view").value==="fp";
   const DW=Math.round(portrait?Math.max(58,W*0.155):Math.min(130,W*0.13)),AX=50,PW=W-DW-AX;
-  const TA=16,VH=Math.round(H*(portrait?0.12:0.16)),CH=Math.round(H*(portrait?0.09:0.12)),HH=H-VH-CH-TA;
+  const TA=16,[VH,CH]=vcH(H,portrait),HH=H-VH-CH-TA;
   $("zoom").style.bottom=(VH+CH+TA+26)+"px";$("zoom").style.left=(PW/2)+"px";
   // sağa-sola kaydırma: S.viewT doluysa ekranın sağ kenarı o andır (geçmişe bakış), boşsa canlı
   const rnow=NOW(),pan=S.viewT!=null&&S.viewT<rnow,now=pan?S.viewT:rnow,win=winSec()*1000;
@@ -86,7 +86,7 @@ drawPart5=function(R){
   const slot=SLOTS.find(s=>s>=span/(PW/10))||300000,vslot=(+$("vbar").value*1000)||VSLOTS.find(s=>s>=span/(PW/4))||14400000;
   if((GR.ver!==S.trVer&&now-GR.at>80)||slot!==GR.slot||vslot!==GR.vslot){regroup(slot,vslot,now-win-60000);GR.at=now}
   if(!fpMode){
-    const minb=+$("minb").value||0,bs=+$("bsize").value,style=$("bstyle").value,lim=mum?24:140;
+    const minb=+$("minb").value||0,bs=+$("bsize").value,style=$("bstyle").value,lim=mum?12:140;
     const rMax=Math.max(12,Math.min(30,PW/11))*bs,ref=GR.ref||1,labels=[],vis=GR.list.filter(g=>g.t>=t0-slot&&g.t<=now&&g.v>=minb);
     const cut=vis.length>lim?vis.map(g=>g.v).sort((a,b)=>b-a)[lim-1]:0;
     ctx.globalAlpha=mum?.8:1;
@@ -158,12 +158,12 @@ drawSide=function(R){
     let d=0,any=false;for(let j=0;j<g;j++){const e=S.prof.get(k+j);if(e){d+=e.b-e.s;any=true}}
     if(any&&d!==0){rows.push([k,d]);const a=Math.abs(d);if(a>mx)mx=a}}
   ctx.fillStyle="rgba(255,255,255,.14)";ctx.fillRect(mid,0,1,HH);
-  const gh=g*rowH,txt=gh>=11;ctx.font="10px system-ui";
+  const gh=g*rowH,txt=gh>=11,mn=rows.map(r=>Math.abs(r[1])).sort((a,b)=>b-a)[5]||0;ctx.font="10px system-ui";
   for(const [k,d] of rows){
     const yy=y((k+g-1)*tick)-rowH/2,h=Math.max(1,gh-(gh>3?1:0)),w=Math.max(1,Math.abs(d)/mx*hw);
     if(yy>HH||yy+h<0)continue;
     ctx.fillStyle=d>0?"rgba(38,214,106,.85)":"rgba(255,66,88,.85)";ctx.fillRect(d>0?mid+1:mid-w,yy,w,h);
-    if(txt&&Math.abs(d)>=mx*0.12){ctx.fillStyle="#e6ebf2";ctx.textAlign=d>0?"right":"left";ctx.fillText((d>0?"+":"-")+fmt(d),d>0?mid-3:mid+4,yy+h/2+3.5)}
+    if(txt&&Math.abs(d)>=Math.max(mn,mx*0.12)){ctx.fillStyle="#e6ebf2";ctx.textAlign=d>0?"right":"left";ctx.fillText((d>0?"+":"-")+fmt(d),d>0?mid-3:mid+4,yy+h/2+3.5)}
   }
   const s=rows.length?"delta":"veri yok";ctx.textAlign="right";const w=ctx.measureText(s).width+6;
   ctx.fillStyle="rgba(4,5,8,.86)";ctx.fillRect(W-w-2,HH-15,w+2,15);ctx.fillStyle="#8b95a5";ctx.fillText(s,W-4,HH-4);
