@@ -4,42 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Likidite Haritası</title>
-<link rel="stylesheet" href="of.css?v=g13">
+<link rel="stylesheet" href="of.css?v=g33">
 <link rel="manifest" href="orderflow.webmanifest">
-<meta name="theme-color" content="#070b18">
+<meta name="theme-color" content="#040508">
 <script>fetch("orderflow.webmanifest").then(r=>r.json()).then(m=>{const s=m.icons[0].src;for(const rel of ["icon","apple-touch-icon"]){const l=document.createElement("link");l.rel=rel;l.href=s;document.head.appendChild(l)}}).catch(()=>{})</script>
 </head>
 <body>
 <div id="app">
-<header>
-  <div class="row">
-    <a id="toChart" class="lnk" href="./" title="Grafiğe dön">📈 Grafik</a>
-    <span id="dot"></span><select id="sym" aria-label="Sembol"><option value="US100">US100</option><option value="XAUUSD">XAUUSD</option></select>
-    <button id="go" class="pri">Bağlan</button>
-    <button id="demo">Demo</button>
-    <select id="view" aria-label="Görünüm"><option value="map" selected>Harita</option><option value="fp">Footprint</option></select>
-    <select id="win" aria-label="Zaman penceresi">
-      <option value="10">10 sn</option><option value="30">30 sn</option>
-      <option value="60">1 dk</option><option value="180" selected>3 dk</option>
-      <option value="300">5 dk</option><option value="600">10 dk</option><option value="1800">30 dk</option>
-    </select>
-    <button id="rfr" aria-label="Yenile" title="Sayfayı yenile" onclick="location.replace(location.pathname+'?r='+Date.now())">↻</button>
-    <button id="bell" aria-label="Olaylar">🔔 <span id="evn">0</span></button>
-    <button id="gear" aria-label="Ayarlar">⚙</button>
-    <div id="stats"></div>
-    <div id="status">Hazır. "Bağlan"a bas. Yatay ekran daha geniş görünür.</div>
+<header id="top">
+  <div id="uP"><span id="dot"></span><b id="uPx">—</b><small id="uSp"></small></div>
+  <div class="uB" id="uCvd" title="Oturum başından beri alışlar − satışlar"><small>CVD seans</small><b>—</b><i></i></div>
+  <div class="uB" id="uVw" title="Fiyatın oturum VWAP'ına uzaklığı (puan)"><small>VWAP'a</small><b>—</b></div>
+  <button id="bell" class="ic" aria-label="Olaylar"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span id="uN" hidden></span><span id="evn" hidden>0</span></button>
+  <button id="gear" class="ic" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</header>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="zoom">
+    <button id="zout" aria-label="Uzaklaş">−</button>
+    <button id="zin" aria-label="Yakınlaş">+</button>
+    <button id="zc" class="on" aria-label="Otomatik görünüm">Ortala</button>
   </div>
-  <div id="set">
+  <div id="rbar">
+    <button id="rpp">⏸</button>
+    <select id="rspd"><option value="1">1x</option><option value="2">2x</option><option value="5" selected>5x</option><option value="10">10x</option><option value="30">30x</option></select>
+    <input id="rseek" type="range" min="0" max="1000" value="0">
+    <span id="rtime"></span>
+    <button id="rexit">✕</button>
+  </div>
+  <div id="toast"></div>
+  <div id="uMsg"><span></span><button id="uGo">Bağlan</button></div>
+</div>
+<nav id="bot">
+  <div id="uW" role="group" aria-label="Zaman penceresi">
+    <button data-w="60">1 dk</button><button data-w="180">3 dk</button><button data-w="600">10 dk</button><button data-w="3600">1 sa</button><button data-w="14400">4 sa</button><button data-w="86400">24 sa</button>
+  </div>
+  <button id="uFp" aria-label="Footprint görünümü" title="Footprint">FP</button>
+</nav>
+<div id="shade"></div>
+<section id="set" class="sheet" aria-label="Ayarlar">
+  <div class="sh"><b>Ayarlar</b><button class="x" data-x="set" aria-label="Kapat">✕</button></div>
+  <div class="uA"><button id="rfr" onclick="location.replace(location.pathname+'?r='+Date.now())">↻ Yenile</button><a id="toChart" class="lnk" href="./">Grafik</a><a class="lnk" href="seans.html">Seans özeti</a><button id="go">Bağlan</button><button id="demo">Demo veri</button></div>
+  <div class="tb" id="uT"></div>
+  <div class="sb">
     <div class="grp"><b>Görünüm</b>
       <label>Palet <select id="pal"><option value="pro" selected>Pro (lacivert→altın)</option><option value="klasik">Bookmap klasik</option><option value="gri">Gri</option></select></label>
-      <label>Baloncuk <select id="bstyle"><option value="3d" selected>3D geçiş</option><option value="pie">2D pasta</option></select></label>
-      <label>Boy <input id="bsize" type="range" min="0.5" max="2" step="0.05" value="1"></label>
+      <label>Baloncuk tipi <select id="bstyle"><option value="3d" selected>3D geçiş</option><option value="pie">2D pasta</option></select></label>
+      <label>Baloncuk boyu <input id="bsize" type="range" min="0.5" max="2" step="0.05" value="1"></label>
       <label>Min baloncuk <input id="minb" type="number" step="0.1" min="0" value="0"></label>
       <label>Üst kesim <input id="upper" type="range" min="85" max="99.8" step="0.1" value="99"><span id="upperV"></span></label>
       <label>Alt kesim <input id="lower" type="range" min="0" max="90" step="1" value="45"><span id="lowerV"></span></label>
       <label>Hacim çubuğu <select id="vbar"><option value="0" selected>Otomatik</option><option value="1">1 sn</option><option value="5">5 sn</option><option value="15">15 sn</option><option value="60">1 dk</option></select></label>
       <label><input id="heat" type="checkbox"> Isı haritası (likidite)</label>
-      <label>Yan panel <select id="side"><option value="dc" selected>Delta + CVD</option><option value="book">Defter (emir defteri)</option></select></label>
+      <label>Yan panel <select id="side"><option value="dc" selected>Delta</option><option value="book">Defter (emir defteri)</option></select></label>
       <label><input id="coarse" type="checkbox" checked> Geniş derinlik</label>
       <label>Footprint çubuğu <select id="fptf"><option value="0" selected>Otomatik</option><option value="1">1 sn</option><option value="5">5 sn</option><option value="15">15 sn</option><option value="30">30 sn</option><option value="60">1 dk</option><option value="300">5 dk</option></select></label>
     </div>
@@ -66,34 +83,25 @@
       <label>Kırılım aralığı <select id="boLook"><option value="1">1 dk</option><option value="2" selected>2 dk</option><option value="5">5 dk</option><option value="15">15 dk</option></select></label>
       <button id="sndTest">Sesleri dene</button>
     </div>
-    <div class="grp"><b>Kayıt</b>
+    <div class="grp" data-t="Veri"><b>Kayıt</b>
       <button id="rplayBtn">▶ Oturumu tekrar oynat</button>
       <button id="rsave">⬇ Kaydı indir</button>
       <label><button id="rloadBtn">📂 Kayıt aç</button><input id="rload" type="file" accept=".json,application/json" hidden></label>
       <span id="recInfo" style="color:var(--mut)"></span>
     </div>
-    <div class="grp"><b>Piyasa</b><label>Kaydedici <input id="recurl" placeholder="https://…workers.dev" style="width:170px"></label> <label>Geçmiş <select id="hist"><option value="4" selected>4 saat</option><option value="24">24 saat</option><option value="72">3 gün</option></select></label> <label>Hyperliquid coin <input id="coin" value="xyz:XYZ100" style="width:110px"></label>
+    <div class="grp" data-t="Veri"><b>Piyasa</b><label>Sembol <select id="sym" aria-label="Sembol"><option value="US100">US100</option><option value="XAUUSD">XAUUSD</option></select></label><label>Kaydedici <input id="recurl" placeholder="https://…workers.dev" style="width:170px"></label> <label>Geçmiş <select id="hist"><option value="4" selected>4 saat</option><option value="24">24 saat</option><option value="72">3 gün</option></select></label> <label>Hyperliquid coin <input id="coin" value="xyz:XYZ100" style="width:110px"></label>
       <span id="xgrp" style="display:contents"><label>Altın kaynağı <select id="xsrc"><option value="auto" selected>Otomatik (Binance → Hyperliquid)</option><option value="bn">Binance XAUUSDT</option><option value="hl">Hyperliquid xyz:GOLD</option></select></label>
       <label>Altın satır boyu <select id="xrow"><option value="0.05">0.05</option><option value="0.1" selected>0.10</option><option value="0.25">0.25</option><option value="0.5">0.50</option></select></label></span></div>
+    <div class="grp" data-t="Veri"><b>Durum</b><div id="stats"></div><div id="status">Hazır.</div></div>
+    <div hidden><select id="view"><option value="map" selected>Harita</option><option value="fp">Footprint</option></select>
+    <select id="win"><option value="10">10 sn</option><option value="30">30 sn</option><option value="60">1 dk</option><option value="180" selected>3 dk</option><option value="300">5 dk</option><option value="600">10 dk</option><option value="1800">30 dk</option></select></div>
   </div>
-</header>
-<div id="stage">
-  <canvas id="cv"></canvas>
-  <div id="zoom">
-    <button id="zout" aria-label="Uzaklaş">−</button>
-    <button id="zin" aria-label="Yakınlaş">+</button>
-    <button id="zc" class="on" aria-label="Otomatik görünüm">◎</button>
-  </div>
-  <div id="rbar">
-    <button id="rpp">⏸</button>
-    <select id="rspd"><option value="1">1x</option><option value="2">2x</option><option value="5" selected>5x</option><option value="10">10x</option><option value="30">30x</option></select>
-    <input id="rseek" type="range" min="0" max="1000" value="0">
-    <span id="rtime"></span>
-    <button id="rexit">✕</button>
-  </div>
-  <div id="toast"></div>
-  <div id="evlog"></div>
-</div>
+</section>
+<section id="evs" class="sheet" aria-label="Olaylar">
+  <div class="sh"><b>Olaylar</b><button class="x" data-x="evs" aria-label="Kapat">✕</button></div>
+  <div class="tb" id="uE"><button data-e="1">Önemli</button><button data-e="0">Tümü</button></div>
+  <div class="sb"><div id="evlog"></div></div>
+</section>
 </div>
 
 <script src="of00.js?v=g13"></script>
@@ -113,6 +121,7 @@
 <script src="of14.js?v=g27"></script>
 <script src="of15.js?v=g28"></script>
 <script src="of16.js?v=g31"></script>
+<script src="of16b.js?v=g33"></script>
 <script src="of17.js?v=g13"></script>
 <script src="of18.js?v=g13"></script>
 <script src="of19.js?v=g13"></script>
@@ -124,6 +133,7 @@
 <script src="of25.js?v=g20b"></script>
 <script src="of26.js?v=g27"></script>
 <script src="of27.js?v=g27"></script><script src="of28.js?v=g29c"></script><script src="of29.js?v=g30"></script><script src="of30.js?v=g32"></script><script src="of31.js?v=g32b"></script>
+<script src="of32.js?v=g33"></script>
 <script src="jsync.js?v=1"></script>
 
 </body>
