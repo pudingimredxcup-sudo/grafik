@@ -28,7 +28,8 @@ function vcDraw(R){
   // hacim: seyrek büyük çubuk ölçeği ezmesin diye tavan, en büyük %10'un biraz üstünde
   const B=[];let vb=0,vs=0;
   for(let k=Math.floor(t0/vslot);k<=Math.floor(now/vslot);k++){const e=GR.vb.get(k);if(e){vb+=e.b;vs+=e.s;B.push([x(k*vslot),x((k+1)*vslot),e.b,e.s,0])}}
-  for(let c=c0;c<c1;c++){const k=S.cols[c];if(!k.hist||k.t<t0)continue;const st=k.st||60000;B.push([x(k.t-st),x(k.t),0,0,k.v*(vslot/st)])}
+  for(let c=c0;c<c1;c++){const k=S.cols[c];if(!k.hist||k.t<t0)continue;const st=k.st||60000,q=k.v*(vslot/st);
+    if(k.bf!=null){vb+=k.v*k.bf;vs+=k.v*(1-k.bf);B.push([x(k.t-st),x(k.t),q*k.bf,q*(1-k.bf),0])}else B.push([x(k.t-st),x(k.t),0,0,q])}
   if(B.length){
     const v=B.map(b=>b[2]+b[3]+b[4]).sort((p,q)=>p-q),mx=v[v.length-1],top=Math.min(mx,Math.max(v[Math.floor(v.length*.9)]*1.5,mx*.25))||1;
     for(const [xa,xe,b,s,h] of B){const X0=cl(xa),X1=cl(xe);if(X1<=0||X0>=PW)continue;
