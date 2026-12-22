@@ -19,7 +19,8 @@ input,button{font:12px system-ui}
 <script>
 "use strict";
 const $=id=>document.getElementById(id),TZ=3600000;
-const rec=(()=>{try{return (localStorage.getItem("of_rec")||"").trim().replace(/\/+$/,"")}catch(e){return ""}})();
+const REC_DEF="https://xyzflow-rec.pudingimredxcup.workers.dev";
+const rec=(()=>{let u="";try{u=localStorage.getItem("of_rec")||""}catch(e){}return (u||REC_DEF).trim().replace(/\/+$/,"")})();
 const coin=new URLSearchParams(location.search).get("coin")||"xyz:XYZ100";
 const hm=t=>{const d=new Date(t+TZ);return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")};
 const f1=v=>(v>=0?"+":"")+v.toFixed(1),p=(s,n)=>String(s).padStart(n);
