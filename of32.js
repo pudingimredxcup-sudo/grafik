@@ -75,7 +75,7 @@ function uTop(){
 }
 setInterval(()=>{try{uTop()}catch(e){console.error(e)}},250);
 // ---- olaylar ----
-function uKey(e){return sd30Key(e)&&!e.quiet||e.type==="bo"}
+function uKey(e){return sd30Key(e)&&!e.quiet||e.type==="bo"&&!/aralık/.test(e.text)}   // kısa aralık kırılımları yalnızca "Tümü"nde
 function uBadge(){const b=$("uN");b.hidden=!U33.n;uSet(b,U33.n>99?"99+":String(U33.n))}
 const _pushEvent33=pushEvent;
 pushEvent=function(e){const q=SILENT;_pushEvent33(e);if(!q&&e&&uKey(e)&&!$("evs").classList.contains("open")){U33.n++;uBadge()}};
@@ -92,7 +92,7 @@ renderLog=function(){
     (n>1?`<small>${hm(t0)}–${hm(e.t)}</small>`:e.det?`<small>${e.det}</small>`:"")+`</div>`).join("")
     :`<div class="em">${U33.all?"Henüz olay yok.":"Önemli olay yok. Duvar/HVN sonucu, giriş adayı, kırılım ve demo işlemler burada görünür."}</div>`;
 };
-// ---- çizim ----
+const _chip33=chip;chip=function(x0,y0,t,c){if(CURR){ctx.font="bold 10px system-ui";x0=Math.max(2,Math.min(x0,CURR.PW-ctx.measureText(t).width-54))}_chip33(x0,y0,t,c)};   // ---- çizim: etiket kutuları sağdaki VAH/VAL/POC/VWAP adlarının üstüne binmez ----
 drawSide=_drawSide32;   // seans CVD'si üst şeritte: yan paneldeki tekrar başlığı kaldırıldı
 // alt CVD paneli: dolgu 0'dan uzaklaştıkça koyulaşır (düz renk blok yerine), başlık çizginin altında kalmaz
 const _drawPart11_33=drawPart11;
