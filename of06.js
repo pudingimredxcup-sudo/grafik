@@ -59,7 +59,7 @@ function drawPart1(R){
       ctx.imageSmoothingEnabled=true;if(rowH>=5){ctx.fillStyle="rgba(0,0,0,"+Math.min(.45,.12+rowH*.025)+")";const xs=Math.max(0,xA);for(let p=Math.ceil(vBot/tick)*tick;p<=vTop+tick;p+=tick)ctx.fillRect(xs,Math.round(y(p)+rowH/2),PW-xs,1)}
     }
   }
-  const lstep=niceStep(Math.max(tick,26/rowH*tick));
+  let lstep=niceStep(Math.max(tick,30/rowH*tick));if(Math.abs(lstep/tick-Math.round(lstep/tick))>1e-6)lstep*=2;
   ctx.fillStyle="rgba(255,255,255,.045)";
   for(let p=Math.ceil(vBot/lstep)*lstep;p<=vTop;p+=lstep)ctx.fillRect(0,Math.round(y(p)),PW,1);
 
