@@ -4,7 +4,7 @@ function drawPart2(R){
   const lvCols=[];for(let c=c0;c<c1;c++)lvCols.push(S.cols[c]);
   const devPath=get=>{const p=new Path2D();let py=null,started=false;
     for(const k of lvCols){const v=get(k);if(v==null){started=false;continue}
-      const X=Math.max(-2,x(k.t)),Y=y(v);if(!started){p.moveTo(X,Y);started=true}else{p.lineTo(X,py);p.lineTo(X,Y)}py=Y}
+      const X=Math.max(-2,x(k.t)),Y=y(v);if(!started){p.moveTo(X,Y);started=true}else{p.lineTo(X,py);if(Math.abs(Y-py)>40)p.moveTo(X,Y);else p.lineTo(X,Y)}py=Y}
     if(started)p.lineTo(PW,py);return p};
   const fillBand=(gt,gb,style)=>{ctx.fillStyle=style;
     for(let i=0;i<lvCols.length;i++){const k=lvCols[i],a=gt(k),b=gb(k);if(a==null)continue;
