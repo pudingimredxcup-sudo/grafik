@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Likidite Haritası</title>
-<link rel="stylesheet" href="of.css?v=g33">
+<link rel="stylesheet" href="of.css?v=g34">
 <link rel="manifest" href="orderflow.webmanifest">
 <meta name="theme-color" content="#040508">
 <script>fetch("orderflow.webmanifest").then(r=>r.json()).then(m=>{const s=m.icons[0].src;for(const rel of ["icon","apple-touch-icon"]){const l=document.createElement("link");l.rel=rel;l.href=s;document.head.appendChild(l)}}).catch(()=>{})</script>
@@ -13,11 +13,13 @@
 <div id="app">
 <header id="top">
   <div id="uP"><span id="dot"></span><b id="uPx">—</b><small id="uSp"></small></div>
+  <div class="uB" id="uDl" title="İçinde bulunulan mum: alışlar − satışlar, yanında hacme oranı"><small>Delta 5 dk</small><b>—</b><i></i></div>
   <div class="uB" id="uCvd" title="Oturum başından beri alışlar − satışlar"><small>CVD seans</small><b>—</b><i></i></div>
   <div class="uB" id="uVw" title="Fiyatın oturum VWAP'ına uzaklığı (puan)"><small>VWAP'a</small><b>—</b></div>
   <button id="bell" class="ic" aria-label="Olaylar"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span id="uN" hidden></span><span id="evn" hidden>0</span></button>
   <button id="gear" class="ic" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
 </header>
+<canvas id="dS" aria-label="Mum mum delta"></canvas>
 <div id="stage">
   <canvas id="cv"></canvas>
   <div id="zoom">
@@ -134,6 +136,7 @@
 <script src="of26.js?v=g27"></script>
 <script src="of27.js?v=g27"></script><script src="of28.js?v=g29c"></script><script src="of29.js?v=g30"></script><script src="of30.js?v=g32"></script><script src="of31.js?v=g32b"></script>
 <script src="of32.js?v=g33"></script>
+<script src="of33.js?v=g34"></script>
 <script src="jsync.js?v=1"></script>
 
 </body>
