@@ -1,0 +1,61 @@
+name: gamma
+on:
+  push:
+    paths: ['.github/workflows/gamma.yml']
+  schedule:
+    - cron: '10 7,12 * * 1-5'
+    - cron: '50 14 * * 1-5'
+    - cron: '20 16,18 * * 1-5'
+    - cron: '10 20 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  gamma:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gamma seviyelerini wyckflow.com/gex sayfasindan al
+        run: |
+          python3 - <<'PY'
+          import json, re, html, urllib.request
+          from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
+          u = urllib.request.Request('https://wyckflow.com/gex', headers={'User-Agent': 'grafik-gamma/1.0 (+https://github.com/pudingimredxcup-sudo/grafik)'})
+          raw = urllib.request.urlopen(u, timeout=60).read().decode('utf-8', 'replace')
+          t = re.sub(r'(?is)<(script|style)\b.*?</\1>', ' ', raw)
+          t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', t))).replace('\u2212', '-')
+          i = [m.start() for m in re.finditer('Levels & positioning', t)]
+          print('sayfa', len(raw), 'kart', len(i))
+          if len(i) < 3:
+              print(t[:1500]); print('API ipucu:', sorted(set(re.findall(r'["\'](/api/[^"\']+)', raw)))[:20])
+              raise SystemExit('kartlar sayfada yok')
+          N = r'\s+(-?[\d,]+(?:\.\d+)?)'
+          def f(s, ad):
+              m = re.search(re.escape(ad) + N, s)
+              return float(m.group(1).replace(',', '')) if m else None
+          def kart(k):
+              s = t[i[k]:i[k + 1] if k + 1 < len(i) else i[k] + 4000]
+              a, _, b = s.partition("Today's expiry")
+              o = re.search(r'GEX observed\s+(\d{4}-\d\d-\d\d \d\d:\d\d)', s)
+              bs = re.search(r'basis\s+\+?(-?[\d.]+)', s)
+              r = {'at': o.group(1) if o else None, 'flip': f(a, 'Gamma Flip'), 'cw': f(a, 'Call Wall'), 'pw': f(a, 'Put Wall')}
+              if b: r.update(zf=f(b, 'Gamma Flip'), zc=f(b, 'Call Wall'), zp=f(b, 'Put Wall'))
+              if bs: r['basis'] = float(bs.group(1))
+              return r
+          nq, gc = kart(0), kart(2)
+          print(nq, gc)
+          assert nq['at'] and nq['cw'] and nq['pw'] and nq['cw'] > nq['pw'] > 5000, 'NQ degerleri bozuk'
+          assert nq.get('basis') is not None and abs(nq['basis']) < 1500, 'basis yok'
+          assert gc['cw'] and gc['pw'] and 500 < gc['pw'] < gc['cw'] < 20000, 'GC degerleri bozuk'
+          at = datetime.strptime(nq['at'], '%Y-%m-%d %H:%M').replace(tzinfo=timezone.utc)
+          z = lambda v: str(int(round(v))) if v else '0'
+          sk = at.astimezone(ZoneInfo('Europe/Skopje'))
+          tv = ' '.join([sk.strftime('%d.%m.%Y %H:%M')] + [z(nq.get(k)) for k in ('flip', 'zf', 'zc', 'zp', 'cw', 'pw')] + [z(gc.get(k)) for k in ('flip', 'cw', 'pw')])
+          json.dump({'at': at.isoformat().replace('+00:00', 'Z'), 'nq': nq, 'gc': gc, 'tv': tv, 'kaynak': 'wyckflow.com/gex'}, open('gamma.json', 'w'), separators=(',', ':'))
+          print(tv)
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add gamma.json
+          git diff --cached --quiet && echo "degisiklik yok" || (git commit -m "Gamma guncellendi" && git pull --rebase && git push)
