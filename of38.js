@@ -110,7 +110,7 @@ drawPart8=function(R){
   const {PW,HH,vTop,vBot,fpMode}=R;ctx.save();ctx.font="bold 10px system-ui";ctx.textAlign="left";
   const up=Z.filter(z=>z.lo>p).sort((a,b)=>a.lo-b.lo)[0],dn=Z.filter(z=>z.hi<p).sort((a,b)=>b.hi-a.hi)[0];
   for(const [z,s] of [[up,-1],[dn,1]]){if(!z||z.ok)continue;
-    const off=q=>s<0?q>vTop:q<vBot,n=((R.tg||[]).some(t=>off(t[1]))?1:0)+((R.lq||[]).some(w=>off((w.lo+w.hi)/2))?1:0);
+    const off=q=>s<0?q>vTop:q<vBot,n=(R.lq||[]).some(w=>off((w.lo+w.hi)/2))?2:(R.tg||[]).some(t=>off(t[1]))?1:0;   // yatan emir satırı hep 2. sırada
     const t=(s<0?"▲ ":"▼ ")+z.lab+" · "+(s<0?z.lo-p:p-z.hi).toFixed(1)+" $",w=ctx.measureText(t).width+10,Y=s<0?17*n:HH-(fpMode?48:16)-17*n;
     ctx.fillStyle="rgba(4,5,8,.86)";ctx.fillRect(PW-w,Y,w,16);ctx.fillStyle="rgb("+z.c+")";ctx.fillText(t,PW-w+5,Y+12)}
   ctx.restore();
