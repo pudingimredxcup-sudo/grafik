@@ -17,18 +17,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Gamma seviyelerini wyckflow.com/gex sayfasindan al
         run: |
+          pip install -q playwright
           python3 - <<'PY'
-          import json, re, html, urllib.request
+          import json, re, html
           from datetime import datetime, timezone
           from zoneinfo import ZoneInfo
-          u = urllib.request.Request('https://wyckflow.com/gex', headers={'User-Agent': 'grafik-gamma/1.0 (+https://github.com/pudingimredxcup-sudo/grafik)'})
-          raw = urllib.request.urlopen(u, timeout=60).read().decode('utf-8', 'replace')
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b = p.chromium.launch(channel='chrome')
+              g = b.new_page(user_agent='grafik-gamma/1.0 (+https://github.com/pudingimredxcup-sudo/grafik)', locale='en-US')
+              g.goto('https://wyckflow.com/gex', timeout=60000)
+              try: g.wait_for_function("(document.body.textContent.match(/GEX observed/g) || []).length >= 3", timeout=45000)
+              except Exception as e: print('bekleme doldu')
+              raw = g.content(); b.close()
           t = re.sub(r'(?is)<(script|style)\b.*?</\1>', ' ', raw)
           t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', t))).replace('\u2212', '-')
           i = [m.start() for m in re.finditer('Levels & positioning', t)]
           print('sayfa', len(raw), 'kart', len(i))
           if len(i) < 3:
-              print(t[:1500]); print('API ipucu:', sorted(set(re.findall(r'["\'](/api/[^"\']+)', raw)))[:20])
+              print(t[:1500])
               raise SystemExit('kartlar sayfada yok')
           N = r'\s+(-?[\d,]+(?:\.\d+)?)'
           def f(s, ad):
@@ -45,6 +52,7 @@ jobs:
               return r
           nq, gc = kart(0), kart(2)
           print(nq, gc)
+          if not nq['at']: print(t[max(0, i[0] - 300):i[0] + 900])
           assert nq['at'] and nq['cw'] and nq['pw'] and nq['cw'] > nq['pw'] > 5000, 'NQ degerleri bozuk'
           assert nq.get('basis') is not None and abs(nq['basis']) < 1500, 'basis yok'
           assert gc['cw'] and gc['pw'] and 500 < gc['pw'] < gc['cw'] < 20000, 'GC degerleri bozuk'
