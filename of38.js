@@ -1,5 +1,5 @@
 "use strict";
-/* ===== g39: altında CFD fiyatı, günün bölgeleri, daha az etiket =====
+/* ===== g40: altında CFD fiyatı, günün bölgeleri, daha az etiket =====
    Uygulamanın altın fiyatı Binance (yedekte Hyperliquid) vadeli fiyatıdır; CFD birkaç dolar aşağıdadır. Fark altin.json'dan gelir;
    Ayarlar > Veri > "CFD şu an" kutusuna CFD fiyatı yazılırsa fark ondan hesaplanır ve 24 saat kullanılır.
    Günün bölgeleri de altin.json'dadır (CFD fiyatıyla), yalnızca yazılı günde çizilir; gün NY 18:00'de değişir.
@@ -40,27 +40,73 @@ uTop=function(){
 // ---- günün bölgeleri ----
 function g39Zones(){const j=G39.j,d=g39Off();if(!g39Gold()||!j||d==null||RP.on||j.gun!==g39Day())return [];
   return j.b.map(([lo,hi,n,c])=>({lo:lo+d,hi:hi+d,c:G39.c[c]||G39.c.k,lab:n+" · CFD "+lo+"–"+hi}))}
+// ---- g40: sade görünüm (Ayarlar > Görünüm). Yakın seviyelerden yalnızca en önemlisi çizilir ----
+// Sıra: günün bölgeleri ve oturum POC/VAH/VAL/VWAP hep görünür; sonra dünkü POC, 2. POC, HVN, LVN, dünkü VAH/VAL, oluşan HVN/LVN.
+// Bir seviye bölge içindeyse ya da çizilmiş bir seviyeye 26 pikselden yakınsa çizilmez (yakınlaştırınca ortaya çıkar); en çok 4 ek seviye.
+// Değer alanı dolgusu, VWAP sapma çizgileri ve HVN bantları sade görünümde çizilmez. Kapatınca hepsi geri gelir.
+const SD40={on:new Set()};
+function sd40(){return typeof sdOn==="function"&&sdOn()&&$("view").value!=="fp"}
+const _drawPart2_40=drawPart2;
+drawPart2=function(R){
+  if(!sd40())return _drawPart2_40(R);
+  const b=$("showBand"),c=b.checked,fr=CanvasRenderingContext2D.prototype.fillRect;b.checked=false;
+  ctx.fillRect=function(){if(/^rgba\((185, 162, 255|255, 62, 219), 0\.(09|1)/.test(ctx.fillStyle))return;return fr.apply(ctx,arguments)};
+  try{_drawPart2_40(R)}finally{b.checked=c;delete ctx.fillRect}
+};
+function lv40(R){
+  const {PW,HH,y,dec,now}=R,bz=(R.z39||[]).map(z=>[y(z.hi)-6,y(z.lo)+6]),ys=[],C=[];
+  if($("showVA").checked&&S.va)ys.push(y(S.va.poc),y(S.va.vah),y(S.va.val));if($("showVW").checked&&S.vwNow)ys.push(y(S.vwNow.m));
+  const nPd=+$("prevD").value||0,pd=nPd&&S.mode==="live"&&!RP.on&&LVL.pdKey===pdKey()?LVL.pd.slice(0,nPd):[];
+  const add=(p,lab,col,dash,o)=>C.push({p,lab,col,dash,born:o&&o.born,id:lab+(o?Math.round((o.born||0)/6e4):"")});
+  for(const d of pd)add(d.poc,d.name+" POC",POC_C,[9,5]);
+  const q2=$("showVA").checked?poc2():null;if(q2)add(q2.p,"2. POC",POC_C,[2,4]);
+  if($("nodes").checked&&ND.key===ndKey()){
+    const by=(a,b)=>b.s-a.s,old=o=>!(o.born!=null&&o.born>now),tn=NOW();
+    for(const o of ND.hvn.filter(o=>o.c&&old(o)).sort(by))add(o.p,"HVN","#ffa630",[],o);
+    for(const o of ND.lvn.filter(o=>o.c&&old(o)).sort(by))add(o.p,"LVN","#3fd0ff",[6,4],o);
+    for(const d of pd){add(d.vah,d.name+" VAH",VA_C,[4,4]);add(d.val,d.name+" VAL",VA_C,[4,4])}
+    if($("ndForm")&&$("ndForm").value!=="off")for(const [L,n,c] of [[ND.hvn,"HVN","#ffa630"],[ND.lvn,"LVN","#3fd0ff"]])
+      for(const o of L)if(!o.c&&old(o)&&tn-(o.fs==null?-Infinity:o.fs)>=120000)add(o.p,n+" oluşuyor",c,[2,4],o);
+  }else for(const d of pd){add(d.vah,d.name+" VAH",VA_C,[4,4]);add(d.val,d.name+" VAL",VA_C,[4,4])}
+  const on=new Set(),out=[];
+  for(const c of C){if(out.length>=4)break;const Y=y(c.p),g=SD40.on.has(c.id)?20:26;
+    if(Y<54||Y>HH-54||bz.some(b=>Y>b[0]&&Y<b[1])||ys.some(q=>Math.abs(q-Y)<g))continue;
+    ys.push(Y);on.add(c.id);c.Y=Math.round(Y)+.5;out.push(c)}
+  SD40.on=on;ctx.save();ctx.font="bold 10px system-ui";
+  for(const c of out){const s=c.lab+" "+c.p.toFixed(dec),w=ctx.measureText(s).width+8,X=c.born!=null?Math.max(w+6,Math.min(PW,R.x(c.born))):w+6;
+    ctx.strokeStyle=c.col;ctx.lineWidth=1;ctx.globalAlpha=.55;ctx.setLineDash(c.dash);ctx.beginPath();ctx.moveTo(X,c.Y);ctx.lineTo(PW,c.Y);ctx.stroke();
+    const Yc=lbPut(R,4,w,c.Y+4);if(Yc<HH-2)lbAdd(R,s,4,w,Yc,c.col,.9)}
+  ctx.restore();
+}
 const _drawLevels39=drawLevels;
 drawLevels=function(R){
-  const {PW,HH,y,vTop,vBot}=R,Z=g39Zones();R.z39=Z;
+  const {PW,HH,y,vTop,vBot}=R,Z=g39Zones(),sd=sd40();R.z39=Z;R.pill=[];
   if(Z.length){
-    ctx.save();ctx.font="bold 10px system-ui";
+    ctx.save();ctx.font="bold 10.5px system-ui";
     for(const z of Z){if(z.lo>vTop||z.hi<vBot)continue;
       const Y0=Math.max(0,y(z.hi)),Y1=Math.min(HH,y(z.lo));
-      ctx.fillStyle="rgba("+z.c+",.13)";ctx.fillRect(0,Y0,PW,Y1-Y0);
-      ctx.strokeStyle="rgba("+z.c+",.55)";ctx.lineWidth=1;ctx.beginPath();
-      for(const p of [z.hi,z.lo])if(p<=vTop&&p>=vBot){const Y=Math.round(y(p))+.5;ctx.moveTo(0,Y);ctx.lineTo(PW,Y)}ctx.stroke();
+      ctx.fillStyle="rgba("+z.c+",.15)";ctx.fillRect(0,Y0,PW,Y1-Y0);
+      ctx.fillStyle="rgba("+z.c+",.9)";ctx.fillRect(0,Y0,3,Y1-Y0);
       // ad, bandın görünen kısmına ve kenar satırlarının dışına sığıyorsa yazılır
       const a=Math.max(Y0+12,46),b=Math.min(Y1,HH-38);if(b<a-4)continue;
-      const w=ctx.measureText(z.lab).width+8,Yc=lbPut(R,4,w,(a+Math.max(a,b))/2);z.ok=true;lbAdd(R,z.lab,4,w,Yc,"rgb("+z.c+")",1)}
+      const w=ctx.measureText(z.lab).width+12,Yc=lbPut(R,6,w,(a+Math.max(a,b))/2);z.ok=true;R.pill.push([z,w,Yc])}
     ctx.restore();
   }
-  _drawLevels39(R);
+  if(!sd)return _drawLevels39(R);
+  // alt modüller çağrılır (dünkü seviyeleri yükler, node'ları hesaplar, yatan emirleri çizer); seviye çizgileri lv40'a bırakılır
+  const nd=ndDraw,pd=LVL.pd,la=lbAdd;ndDraw=function(){};LVL.pd=[];
+  lbAdd=function(R,s,x,w,Y,c,al){const q=s.replace(/ (alış|satış) · /," · ");if(q!==s){const d=ctx.measureText(s).width-ctx.measureText(q).width;x+=d;w-=d}la(R,q,x,w,Y,c,al)};
+  try{_drawLevels39(R)}finally{ndDraw=nd;lbAdd=la;LVL.pd=pd}
+  lv40(R);
 };
 // fiyatın üstündeki / altındaki en yakın bölge ekranda adıyla görünmüyorsa: kenarda adı ve uzaklığı
 const _drawPart8_39=drawPart8;
 drawPart8=function(R){
-  _drawPart8_39(R);const Z=R.z39,p=R.lastPx;if(!Z||!Z.length||R.pan)return;
+  _drawPart8_39(R);
+  if(R.pill&&R.pill.length){ctx.save();ctx.font="bold 10.5px system-ui";ctx.textAlign="left";   // bölge adları dolu etiket: diğer seviyelerden ayrılsın
+    for(const [z,w,Y] of R.pill){ctx.fillStyle="rgb("+z.c+")";ctx.beginPath();if(ctx.roundRect)ctx.roundRect(6,Y-12,w,16,4);else ctx.rect(6,Y-12,w,16);ctx.fill();ctx.fillStyle="#0a0d14";ctx.fillText(z.lab,12,Y)}
+    ctx.restore()}
+  const Z=R.z39,p=R.lastPx;if(!Z||!Z.length||R.pan)return;
   const {PW,HH,vTop,vBot,fpMode}=R;ctx.save();ctx.font="bold 10px system-ui";ctx.textAlign="left";
   const up=Z.filter(z=>z.lo>p).sort((a,b)=>a.lo-b.lo)[0],dn=Z.filter(z=>z.hi<p).sort((a,b)=>b.hi-a.hi)[0];
   for(const [z,s] of [[up,-1],[dn,1]]){if(!z||z.ok)continue;
@@ -92,7 +138,9 @@ ndDraw=function(R){
     if(!o.c){if(fm==="off"||tn-(o.fs==null?-Infinity:o.fs)<120000)return;if(fm==="near"&&lp!=null&&Math.abs(o.p-lp)>150*g29())return}
     const X0=o.born==null?0:Math.max(0,Math.min(PW,x(o.born)));if(X0>=PW-2)return;
     L.push({o,X0,H,c:o.c,Y:Math.round(y(o.p))+.5,col:H?"#ffa630":"#3fd0ff",lab:(H?"HVN":"LVN")+(o.c?"":" oluşuyor")+" "+o.p.toFixed(dec)})};
-  for(const o of ND.hvn)add(o,true);for(const o of ND.lvn)add(o,false);
+  const q=$("showVA").checked?poc2():null,z=q?Math.max(S.va.ph,ndD()):0;   // 2. POC'un yerindeki HVN ayrıca çizilmez
+  for(const o of ND.hvn)if(!q||Math.abs(o.p-q.p)>z)add(o,true);for(const o of ND.lvn)add(o,false);
+  if(q&&q.p>=vBot&&q.p<=vTop)L.push({o:q,X0:0,H:false,c:true,Y:Math.round(y(q.p))+.5,col:POC_C,lab:"2. POC "+q.p.toFixed(dec)+" · %"+Math.floor(q.r*100)});
   if(!L.length)return;
   L.sort((a,b)=>a.Y-b.Y);ctx.save();ctx.font="bold 10px system-ui";
   for(const l of L){const o=l.o,w=ctx.measureText(l.lab).width+8;
