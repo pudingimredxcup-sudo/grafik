@@ -1,5 +1,5 @@
 "use strict";
-/* ===== g40: altında CFD fiyatı, günün bölgeleri, daha az etiket =====
+/* ===== g41: altında CFD fiyatı, günün bölgeleri, daha az etiket =====
    Uygulamanın altın fiyatı Binance (yedekte Hyperliquid) vadeli fiyatıdır; CFD birkaç dolar aşağıdadır. Fark altin.json'dan gelir;
    Ayarlar > Veri > "CFD şu an" kutusuna CFD fiyatı yazılırsa fark ondan hesaplanır ve 24 saat kullanılır.
    Günün bölgeleri de altin.json'dadır (CFD fiyatıyla), yalnızca yazılı günde çizilir; gün NY 18:00'de değişir.
@@ -41,8 +41,8 @@ uTop=function(){
 function g39Zones(){const j=G39.j,d=g39Off();if(!g39Gold()||!j||d==null||RP.on||j.gun!==g39Day())return [];
   return j.b.map(([lo,hi,n,c])=>({lo:lo+d,hi:hi+d,c:G39.c[c]||G39.c.k,lab:n+" · CFD "+lo+"–"+hi}))}
 // ---- g40: sade görünüm (Ayarlar > Görünüm). Yakın seviyelerden yalnızca en önemlisi çizilir ----
-// Sıra: günün bölgeleri ve oturum POC/VAH/VAL/VWAP hep görünür; sonra dünkü POC, 2. POC, HVN, LVN, dünkü VAH/VAL, oluşan HVN/LVN.
-// Bir seviye bölge içindeyse ya da çizilmiş bir seviyeye 26 pikselden yakınsa çizilmez (yakınlaştırınca ortaya çıkar); en çok 4 ek seviye.
+// Sıra: günün bölgeleri, oturum POC/VAH/VAL/VWAP ve dünkü değer alanı hep görünür; sonra 2. POC, HVN, LVN, oluşan HVN/LVN.
+// Bir seviye bölge içindeyse ya da çizilmiş bir seviyeye 26 pikselden yakınsa çizilmez (yakınlaştırınca ortaya çıkar); en çok 3 ek seviye.
 // Değer alanı dolgusu, VWAP sapma çizgileri ve HVN bantları sade görünümde çizilmez. Kapatınca hepsi geri gelir.
 const SD40={on:new Set()};
 function sd40(){return typeof sdOn==="function"&&sdOn()&&$("view").value!=="fp"}
@@ -53,23 +53,38 @@ drawPart2=function(R){
   ctx.fillRect=function(){if(/^rgba\((185, 162, 255|255, 62, 219), 0\.(09|1)/.test(ctx.fillStyle))return;return fr.apply(ctx,arguments)};
   try{_drawPart2_40(R)}finally{b.checked=c;delete ctx.fillRect}
 };
+// ---- g41: önceki günün değer alanı (mavi): VAH–VAL arası hafif dolgu, VAH/VAL düz, POC kesik çizgi. Ayar: "Önceki gün POC/VAH/VAL" ----
+// Bir önceki seansın adı "Dün"; arada kapalı gün varsa (pazartesi) günün kısaltması yazılır.
+const PD_C="#6ea8ff";
+function pdL(){const n=+$("prevD").value||0;if(!n||S.mode!=="live"||RP.on||LVL.pdKey!==pdKey())return [];
+  const y1=WD.format(new Date(LVL.d0-3600000));return LVL.pd.slice(0,n).map((d,i)=>({...d,n:!i&&d.name===y1?"Dün":d.name}))}
+function pd41(R){
+  const {PW,HH,y,dec,vTop,vBot}=R,L=[],vis=p=>p>=vBot&&p<=vTop;R.pdV=false;
+  ctx.save();
+  pdL().forEach((d,i)=>{
+    if(!i&&$("view").value!=="fp"&&(vis(d.vah)||vis(d.val))){const a=Math.max(0,y(d.vah)),b=Math.min(HH,y(d.val));ctx.fillStyle="rgba(110,168,255,.08)";ctx.fillRect(0,a,PW,b-a)}
+    for(const [k,p,ds,w] of [["VAH",d.vah,[],1.3],["POC",d.poc,[9,5],1.6],["VAL",d.val,[],1.3]])if(vis(p)){if(!i)R.pdV=true;L.push({s:d.n+" "+k+" "+p.toFixed(dec),Y:Math.round(y(p))+.5,ds,w,al:i?.5:.85})}
+  });
+  ctx.strokeStyle=PD_C;ctx.font="bold 10px system-ui";L.sort((a,b)=>a.Y-b.Y);
+  for(const o of L){const w=ctx.measureText(o.s).width+8;ctx.globalAlpha=o.al;ctx.lineWidth=o.w;ctx.setLineDash(o.ds);ctx.beginPath();ctx.moveTo(0,o.Y);ctx.lineTo(PW,o.Y);ctx.stroke();
+    const Yc=lbPut(R,4,w,o.Y);if(Yc<HH-2)lbAdd(R,o.s,4,w,Yc,PD_C,1)}
+  ctx.restore();
+}
 function lv40(R){
   const {PW,HH,y,dec,now}=R,bz=(R.z39||[]).map(z=>[y(z.hi)-6,y(z.lo)+6]),ys=[],C=[];
   if($("showVA").checked&&S.va)ys.push(y(S.va.poc),y(S.va.vah),y(S.va.val));if($("showVW").checked&&S.vwNow)ys.push(y(S.vwNow.m));
-  const nPd=+$("prevD").value||0,pd=nPd&&S.mode==="live"&&!RP.on&&LVL.pdKey===pdKey()?LVL.pd.slice(0,nPd):[];
+  for(const d of pdL())ys.push(y(d.poc),y(d.vah),y(d.val));
   const add=(p,lab,col,dash,o)=>C.push({p,lab,col,dash,born:o&&o.born,id:lab+(o?Math.round((o.born||0)/6e4):"")});
-  for(const d of pd)add(d.poc,d.name+" POC",POC_C,[9,5]);
   const q2=$("showVA").checked?poc2():null;if(q2)add(q2.p,"2. POC",POC_C,[2,4]);
   if($("nodes").checked&&ND.key===ndKey()){
     const by=(a,b)=>b.s-a.s,old=o=>!(o.born!=null&&o.born>now),tn=NOW();
     for(const o of ND.hvn.filter(o=>o.c&&old(o)).sort(by))add(o.p,"HVN","#ffa630",[],o);
     for(const o of ND.lvn.filter(o=>o.c&&old(o)).sort(by))add(o.p,"LVN","#3fd0ff",[6,4],o);
-    for(const d of pd){add(d.vah,d.name+" VAH",VA_C,[4,4]);add(d.val,d.name+" VAL",VA_C,[4,4])}
     if($("ndForm")&&$("ndForm").value!=="off")for(const [L,n,c] of [[ND.hvn,"HVN","#ffa630"],[ND.lvn,"LVN","#3fd0ff"]])
       for(const o of L)if(!o.c&&old(o)&&tn-(o.fs==null?-Infinity:o.fs)>=120000)add(o.p,n+" oluşuyor",c,[2,4],o);
-  }else for(const d of pd){add(d.vah,d.name+" VAH",VA_C,[4,4]);add(d.val,d.name+" VAL",VA_C,[4,4])}
+  }
   const on=new Set(),out=[];
-  for(const c of C){if(out.length>=4)break;const Y=y(c.p),g=SD40.on.has(c.id)?20:26;
+  for(const c of C){if(out.length>=3)break;const Y=y(c.p),g=SD40.on.has(c.id)?20:26;
     if(Y<54||Y>HH-54||bz.some(b=>Y>b[0]&&Y<b[1])||ys.some(q=>Math.abs(q-Y)<g))continue;
     ys.push(Y);on.add(c.id);c.Y=Math.round(Y)+.5;out.push(c)}
   SD40.on=on;ctx.save();ctx.font="bold 10px system-ui";
@@ -92,10 +107,11 @@ drawLevels=function(R){
       const w=ctx.measureText(z.lab).width+12,Yc=lbPut(R,6,w,(a+Math.max(a,b))/2);z.ok=true;R.pill.push([z,w,Yc])}
     ctx.restore();
   }
-  if(!sd)return _drawLevels39(R);
+  pd41(R);
   // alt modüller çağrılır (dünkü seviyeleri yükler, node'ları hesaplar, yatan emirleri çizer); seviye çizgileri lv40'a bırakılır
-  const nd=ndDraw,pd=LVL.pd,la=lbAdd;ndDraw=function(){};LVL.pd=[];
-  lbAdd=function(R,s,x,w,Y,c,al){const q=s.replace(/ (alış|satış) · /," · ");if(q!==s){const d=ctx.measureText(s).width-ctx.measureText(q).width;x+=d;w-=d}la(R,q,x,w,Y,c,al)};
+  const nd=ndDraw,pd=LVL.pd,la=lbAdd;LVL.pd=[];
+  if(!sd){try{_drawLevels39(R)}finally{LVL.pd=pd}return}
+  ndDraw=function(){};lbAdd=function(R,s,x,w,Y,c,al){const q=s.replace(/ (alış|satış) · /," · ");if(q!==s){const d=ctx.measureText(s).width-ctx.measureText(q).width;x+=d;w-=d}la(R,q,x,w,Y,c,al)};
   try{_drawLevels39(R)}finally{ndDraw=nd;lbAdd=la;LVL.pd=pd}
   lv40(R);
 };
@@ -106,13 +122,17 @@ drawPart8=function(R){
   if(R.pill&&R.pill.length){ctx.save();ctx.font="bold 10.5px system-ui";ctx.textAlign="left";   // bölge adları dolu etiket: diğer seviyelerden ayrılsın
     for(const [z,w,Y] of R.pill){ctx.fillStyle="rgb("+z.c+")";ctx.beginPath();if(ctx.roundRect)ctx.roundRect(6,Y-12,w,16,4);else ctx.rect(6,Y-12,w,16);ctx.fill();ctx.fillStyle="#0a0d14";ctx.fillText(z.lab,12,Y)}
     ctx.restore()}
-  const Z=R.z39,p=R.lastPx;if(!Z||!Z.length||R.pan)return;
+  const Z=R.z39||[],p=R.lastPx;if(R.pan)return;
   const {PW,HH,vTop,vBot,fpMode}=R;ctx.save();ctx.font="bold 10px system-ui";ctx.textAlign="left";
   const up=Z.filter(z=>z.lo>p).sort((a,b)=>a.lo-b.lo)[0],dn=Z.filter(z=>z.hi<p).sort((a,b)=>b.hi-a.hi)[0];
-  for(const [z,s] of [[up,-1],[dn,1]]){if(!z||z.ok)continue;
+  // dünkü alanın hiçbir çizgisi ekranda değilse: fiyata en yakın olanı, bulunduğu kenarda tek satır
+  const d=R.pdV?null:pdL()[0],q=d&&[["VAH",d.vah],["POC",d.poc],["VAL",d.val]].sort((a,b)=>Math.abs(a[1]-p)-Math.abs(b[1]-p))[0];
+  const pr=q&&(q[1]>vTop||q[1]<vBot)?{s:q[1]>vTop?-1:1,t:d.n+" "+q[0]+" "+q[1].toFixed(R.dec)+" · "+Math.abs(q[1]-p).toFixed(R.dec)}:null;
+  for(const [z0,s] of [[up,-1],[dn,1]]){const z=z0&&!z0.ok?z0:null,E=[];if(!z&&!(pr&&pr.s===s))continue;
     const off=q=>s<0?q>vTop:q<vBot,n=(R.lq||[]).some(w=>off((w.lo+w.hi)/2))?2:(R.tg||[]).some(t=>off(t[1]))?1:0;   // yatan emir satırı hep 2. sırada
-    const t=(s<0?"▲ ":"▼ ")+z.lab+" · "+(s<0?z.lo-p:p-z.hi).toFixed(1)+" $",w=ctx.measureText(t).width+10,Y=s<0?17*n:HH-(fpMode?48:16)-17*n;
-    ctx.fillStyle="rgba(4,5,8,.86)";ctx.fillRect(PW-w,Y,w,16);ctx.fillStyle="rgb("+z.c+")";ctx.fillText(t,PW-w+5,Y+12)}
+    if(z)E.push([z.lab+" · "+(s<0?z.lo-p:p-z.hi).toFixed(1)+" $","rgb("+z.c+")"]);if(pr&&pr.s===s)E.push([pr.t,PD_C]);
+    E.forEach(([a,c],i)=>{const t=(s<0?"▲ ":"▼ ")+a,w=ctx.measureText(t).width+10,Y=s<0?17*(n+i):HH-(fpMode?48:16)-17*(n+i);
+      ctx.fillStyle="rgba(4,5,8,.86)";ctx.fillRect(PW-w,Y,w,16);ctx.fillStyle=c;ctx.fillText(t,PW-w+5,Y+12)})}
   ctx.restore();
 };
 // ---- duvar sonuçları: aynı yerde art arda gelenler tek etiket, küçükler yalnızca simge ----
