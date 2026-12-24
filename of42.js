@@ -40,7 +40,7 @@ function n45Track(L,C,now,on,off,minS,kind,quiet){
 function n45Step(M,B,now,quiet){const F=n45Find(M,B);if(!F)return;
   N45.h=n45Track(N45.h,F.hv,now,.30,.05,1,"H",quiet);N45.l=n45Track(N45.l,F.lv,now,.45,.25,.45,"L",quiet)}
 // açılışta: günün hacmi dakika dakika yeniden kurulur, defter aynı kuralla doldurulur
-function n45Replay(from,B){
+function n45Replay(from,B,since){
   if(!isFinite(from))return;
   const T=S.trades,t=S.tick,first=T.length?T[0].t:Infinity,ev=[],M=new Map(),add=(k,v)=>{const q=Math.floor(k/B);M.set(q,(M.get(q)||0)+v)};
   for(const c of S.cols){if(c.t<from)continue;
@@ -51,7 +51,7 @@ function n45Replay(from,B){
     for(;e<ev.length&&ev[e][0]<=m;e++){const c=ev[e][1];ch=true;
       if(c.hist){const k0=Math.round(c.lo/t),k1=Math.round(c.hi/t),per=c.v/Math.max(1,k1-k0+1);for(let k=k0;k<=k1;k++)add(k,per)}else add(Math.round((c.bb+c.ba)/2/t),c.vb+c.vs)}
     for(;i<T.length&&T[i].t<=m;i++){add(Math.round(T[i].px/t),T[i].sz);ch=true}
-    if(ch&&++n>=30)n45Step(M,B,m,true)}
+    if(ch&&++n>=30&&m>since)n45Step(M,B,m,true)}
 }
 calcNodes=function(){
   LVL.hvn=[];LVL.lvn=[];if(!S.tick)return;
@@ -60,8 +60,8 @@ calcNodes=function(){
   const poc=a&&a.poc!=null?a.poc:null;
   if(SILENT){const F=n45Find(M,B);if(F){LVL.hvn=F.hv.filter(o=>o.pr>=.3&&o.s>=1&&(poc==null||Math.abs(o.p-poc)>12*g)).sort((x,y)=>y.s-x.s).slice(0,8).map(o=>o.p)}return}
   const key=ndKey(),now=NOW();
-  if(N45.key!==key||N45.S!==S){N45.key=key;N45.S=S;N45.h=[];N45.l=[];N45.shown.clear();if(!nodesWin())n45Replay(pr.from,B)}
-  n45Step(M,B,now,false);
+  if(N45.key!==key||N45.S!==S){N45.key=key;N45.S=S;N45.h=[];N45.l=[];N45.shown.clear();if(!nodesWin()){const q=n45Get();if(q){N45.h=q.h;N45.l=q.l}n45Replay(pr.from,B,q?q.t:0)}}
+  n45Step(M,B,now,false);n45Put(now);
   for(const o of N45.h)o.hid=poc!=null&&Math.abs(o.p-poc)<=(o.hid?15:12)*g;
   const top=(L,k)=>{const s=L.slice().sort((x,y)=>y.s*(N45.shown.has(y)?1.4:1)-x.s*(N45.shown.has(x)?1.4:1)),c=s.filter(o=>o.c).slice(0,k);for(const o of c)N45.shown.add(o);return c.concat(s.filter(o=>!o.c).slice(0,1))};
   ND.key=key;ND.hvn=top(N45.h.filter(o=>!o.hid),8);ND.lvn=top(N45.l.filter(o=>poc==null||Math.abs(o.p-poc)>12*g),4);
@@ -89,4 +89,4 @@ tzDraw=function(R){
     if(u)tzText("▲ HVN "+u.p.toFixed(dec),PW/2,14,"rgba("+TZ.H+",.85)");if(d)tzText("▼ HVN "+d.p.toFixed(dec),PW/2,HH-6,"rgba("+TZ.H+",.85)")}
   ctx.restore();
 };
-LVL.at=0;
+LVL.at=0;/* g46: defter telefonda saklanır; sayfa yenilenince aynı gün için aynı seviyeler kalır */function n45K(){return [srcFor(),S.tick,S.ps].join("|")}function n45Put(t){if(S.mode!=="live"||RP.on||nodesWin()||t-(N45.pt||0)<10000)return;N45.pt=t;const f=L=>L.map(o=>({...o,used:0,fs:0}));try{localStorage.setItem("of_n45_"+SYMB,JSON.stringify({k:n45K(),t,h:f(N45.h),l:f(N45.l)}))}catch(e){}}function n45Get(){if(S.mode!=="live"||RP.on)return null;try{const q=JSON.parse(localStorage.getItem("of_n45_"+SYMB)||"null");return q&&q.k===n45K()&&q.t<=Date.now()&&Array.isArray(q.h)&&Array.isArray(q.l)?q:null}catch(e){return null}}
