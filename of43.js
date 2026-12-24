@@ -17,9 +17,9 @@ function l4On(){return $("l4S").checked&&!!l4Key()}
   d.innerHTML='<form id="l4F" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0"><label>GoldRush anahtarı (L4) <input id="l4K" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GoldRush anahtarı" style="width:150px"></label><button id="l4Sv" type="submit">Kaydet</button><button id="l4Dl" type="button">Sil</button></form><label>L4 duvarları <input id="l4S" type="checkbox" checked></label><small id="l4N" style="color:var(--mut)"></small>';
   $("recurl").closest(".grp").append(d);
   try{if(localStorage.getItem("of_l4s")==="0")$("l4S").checked=false}catch(e){}
-  $("l4F").addEventListener("submit",e=>{e.preventDefault();const v=$("l4K").value.replace(/\s+/g,"");$("l4K").value="";if(!v)return;
+  $("l4F").addEventListener("submit",e=>{e.preventDefault();const raw=$("l4K").value.replace(/\s+/g,""),v=(raw.match(/(?:cqt|gr_ek|ckey)_[A-Za-z0-9_-]+/)||[raw])[0];$("l4K").value="";if(!v)return;
     try{localStorage.setItem("of_l4k",v)}catch(e){L4.msg="Telefon hafızasına yazılamadı";return l4Note()}
-    L4.fail=0;l4Close();l4Sync();l4Note()});
+    L4.fail=0;L4.msg="";l4Close();l4Sync();l4Note()});
   $("l4Dl").addEventListener("click",()=>{try{localStorage.removeItem("of_l4k")}catch(e){}l4Close();L4.msg="";l4Note()});
   $("l4S").addEventListener("change",()=>{try{localStorage.setItem("of_l4s",$("l4S").checked?"1":"0")}catch(e){}L4.fail=0;L4.msg="";l4Sync();l4Note()});
 })();
@@ -31,7 +31,7 @@ function l4Note(){
   const k=l4Key(),e=$("l4K");e.placeholder=k?"kayıtlı ✓":"buraya yapıştır";$("l4Dl").hidden=!k;
   let s;if(!k)s="Anahtar yok. Yalnızca bu telefonda saklanır.";else if(!$("l4S").checked)s="Kapalı";
   else if(L4.snap){const u=new Set();for(const o of L4.O.values())u.add(o.u);s="Bağlı · "+L4.O.size+" emir · "+u.size+" cüzdan"}
-  else s=L4.msg||(L4.ws?"Bağlanıyor...":"Canlı veri bekleniyor");
+  else s=L4.msg?L4.msg+(L4.rt?" · yeniden deniyor":""):L4.ws?"Bağlanıyor...":S.mode!=="live"?"Uygulama canlı değil: önce Bağlan'a bas":"Başlıyor...";
   if(k)s+=" · bu ay ≈"+l4Cred(0)+" kredi";$("l4N").textContent=s;
 }
 /* ---- bağlantı ---- */
@@ -51,36 +51,38 @@ function l4Sync(){
 function l4Open(coin){
   const gen=L4.gen;L4.coin=coin;L4.dead="";let w,op=false,snapT;
   try{w=new WebSocket(L4_URL+encodeURIComponent(l4Key()))}catch(e){L4.msg="Bağlantı açılamadı";return}
-  L4.ws=w;L4.msg="";
-  w.onopen=()=>{if(gen!==L4.gen)return;op=true;w.send(JSON.stringify({method:"subscribe",subscription:{type:"l4Book",coin}}));L4.t0=Date.now();L4.min=0;l4Bill();
-    snapT=setTimeout(()=>{if(gen===L4.gen&&!L4.snap)L4.msg=L4.msg||"Bağlandı ama defter gelmedi ("+coin+")"},20000)};
+  L4.ws=w;
+  w.onopen=()=>{if(gen!==L4.gen)return;op=true;L4.msg="Anahtar kabul edildi, defter bekleniyor";w.send(JSON.stringify({method:"subscribe",subscription:{type:"l4Book",coin}}));L4.t0=Date.now();L4.min=0;l4Bill();
+    snapT=setTimeout(()=>{if(gen===L4.gen&&!L4.snap&&/bekleniyor$/.test(L4.msg))L4.msg="Bağlandı ama defter gelmedi ("+coin+")"},20000)};
   w.onmessage=ev=>{if(gen!==L4.gen)return;let m;try{m=JSON.parse(ev.data)}catch(e){return}
-    try{if(m.channel==="l4Book"&&m.data){if(m.data.Snapshot)l4Snap(m.data.Snapshot,coin);else if(m.data.Updates&&L4.snap)l4Upd(m.data.Updates,coin)}
-      else if(m.channel==="error"||m.error){const t=typeof m.data==="string"?m.data:typeof m.error==="string"?m.error:"";L4.msg="GoldRush: "+(t||"hata").slice(0,120)}}catch(e){console.error("L4",e)}};
-  w.onclose=()=>{if(gen!==L4.gen)return;clearTimeout(snapT);const had=L4.snap;l4Bill();L4.ws=null;L4.t0=0;L4.min=0;l4Clear();L4.fail=had?1:L4.fail+1;
-    if(L4.fail>=4){L4.msg=L4.msg||(op?"Bağlantı sürekli kapanıyor: kredi bitmiş olabilir":"Bağlanamadı: anahtar yanlış ya da kredi bitmiş olabilir");L4.dead=coin;L4.coin="";return l4Note()}
+    try{let d=m.data;if(m.channel==="l4Book"&&typeof d==="string")d=JSON.parse(d);
+      if(m.channel==="l4Book"&&d){if(d.Snapshot)l4Snap(d.Snapshot);else if(d.Updates&&L4.snap)l4Upd(d.Updates)}
+      else if(!L4.snap&&m.channel!=="subscriptionResponse"&&m.channel!=="pong"){const t=m.data||m.error||m.message||m;L4.msg="GoldRush: "+(typeof t==="string"?t:JSON.stringify(t)).slice(0,140)}}catch(e){console.error("L4",e)}};
+  w.onclose=e=>{if(gen!==L4.gen)return;clearTimeout(snapT);const had=L4.snap;l4Bill();L4.ws=null;L4.t0=0;L4.min=0;l4Clear();L4.fail=had?1:L4.fail+1;
+    if(!/^GoldRush:/.test(L4.msg))L4.msg=op?"GoldRush bağlantıyı kapattı (kod "+e.code+(e.reason?": "+String(e.reason).slice(0,80):"")+")":"GoldRush bağlantıyı reddetti: anahtar yanlış ya da kredi/paket yok";
+    if(L4.fail>=4){L4.dead=coin;L4.coin="";return l4Note()}
     L4.rt=setTimeout(()=>{L4.rt=0;if(gen===L4.gen)l4Open(coin)},Math.min(60000,4000*2**L4.fail))};
 }
 setInterval(()=>{const w=L4.ws;if(w&&w.readyState===1)try{w.send('{"method":"ping"}')}catch(e){}},30000);
 document.addEventListener("visibilitychange",()=>{L4.hid=document.hidden?Date.now():0;if(!document.hidden)l4Sync()});
 /* ---- defter ---- */
-function l4Snap(d,coin){
-  if(d.coin&&d.coin!==coin)return;l4Clear();const now=Date.now();
+function l4Snap(d){   // her bağlantıda tek piyasa var: coin adı yazımına bakılmaz
+  l4Clear();const now=Date.now();
   (d.levels||[]).forEach((L,i)=>{for(const o of L){if(o.isTrigger)continue;const px=+o.limitPx,sz=+o.sz;if(!(px>0&&sz>0))continue;
-    L4.O.set(o.oid,{u:o.user||"?",b:o.side?o.side==="B":i===0,px,sz,t:+o.timestamp||now})}});
+    L4.O.set(String(o.oid),{u:o.user||"?",b:o.side?o.side==="B":i===0,px,sz,t:+o.timestamp||now})}});
   L4.snap=true;L4.fail=0;L4.msg="";L4.at=0;
 }
-function l4Upd(d,coin){
+function l4Upd(d){
   const now=+d.time||Date.now(),st=L4.pend;
-  for(const q of d.order_statuses||[]){const o=q.order;if(!o||o.oid==null)continue;st.set(o.oid,{s:String(q.status||"").toLowerCase(),b:o.side==="B",u:q.user||o.user,t:now})}
+  for(const q of d.order_statuses||[]){const o=q.order;if(!o||o.oid==null)continue;st.set(String(o.oid),{s:String(q.status||"").toLowerCase(),b:o.side==="B",u:q.user||o.user,t:now})}
   for(const f of d.book_diffs||[]){
-    if(f.coin&&f.coin!==coin)continue;const r=f.raw_book_diff,q=st.get(f.oid),old=L4.O.get(f.oid);
-    if(r==="remove"||r&&r.remove!==undefined){if(old){L4.O.delete(f.oid);l4Gone(old,old.sz,q?q.s==="filled"?1:/cancel|scheduled|withdraw/.test(q.s)?0:-1:-1,now)}continue}
+    const id=String(f.oid),r=f.raw_book_diff,q=st.get(id),old=L4.O.get(id);
+    if(r==="remove"||r&&r.remove!==undefined){if(old){L4.O.delete(id);l4Gone(old,old.sz,q?q.s==="filled"?1:/cancel|scheduled|withdraw/.test(q.s)?0:-1:-1,now)}continue}
     const n=r&&r.new,p=r&&(r.update||r.modified);
     if(n){const sz=+n.sz;if(!(sz>0))continue;const px=+f.px||old&&old.px;if(!(px>0))continue;
       const b=f.side?f.side==="B":q?q.b:old?old.b:L4.bb!=null?px<=(L4.bb+L4.ba)/2:null;if(b==null)continue;
-      L4.O.set(f.oid,{u:f.user||q&&q.u||"?",b,px,sz,t:old?old.t:now})}
-    else if(p&&old){const sz=+(p.newSz!==undefined?p.newSz:p.sz);if(!(sz>=0))continue;if(sz<old.sz)l4Gone(old,old.sz-sz,1,now);old.sz=sz;if(!sz)L4.O.delete(f.oid)}
+      L4.O.set(id,{u:f.user||q&&q.u||"?",b,px,sz,t:old?old.t:now})}
+    else if(p&&old){const sz=+(p.newSz!==undefined?p.newSz:p.sz);if(!(sz>=0))continue;if(sz<old.sz)l4Gone(old,old.sz-sz,1,now);old.sz=sz;if(!sz)L4.O.delete(id)}
   }
   if(st.size>4000)for(const [k,v] of st)if(now-v.t>10000)st.delete(k);
 }
