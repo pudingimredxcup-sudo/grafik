@@ -1,5 +1,5 @@
 "use strict";
-/* ===== g51: momentum şeridi (Temiz görünüm; hacmin üstünde ince şerit) =====
+/* ===== g52: momentum şeridi (her görünümde: Temiz, Detaylı, footprint, ısı haritası; hacmin üstünde ince şerit) =====
    M = şimdiki fiyat / "süre" önceki fiyat − 1. Çubuk yukarı: fiyat o süre öncesine göre yüksek, aşağı: düşük.
    Canlı renk = momentum güçleniyor, soluk renk = zayıflıyor, gri = yatay (tipik hareketin yarısından az).
    Çubuk boyu son 24 saatin tipik hareketine göredir; noktalı çizgiler ±1 tipik hareket. Sağdaki sayı M'nin kendisidir.
@@ -14,7 +14,7 @@ const MO={S:null,k:0,at:0,g:0,b0:0,P:[],typ:0,r:null,H:46};
   try{const v=localStorage.getItem("of_mo");if(v&&el.querySelector('option[value="'+v+'"]'))el.value=v}catch(e){}
   el.addEventListener("change",()=>{try{localStorage.setItem("of_mo",el.value)}catch(e){}MO.at=0;drawSig=""});
 })();
-function moOn(){return tz()&&$("moS").value!=="0"}
+function moOn(){return $("moS").value!=="0"}
 function moLook(span){const v=$("moS").value;if(v!=="auto")return +v*60000;
   let b=1;for(const m of [1,3,5,15,30,60,240])if(Math.abs(Math.log(m*300000/span))<Math.abs(Math.log(b*300000/span)))b=m;return b*60000}
 const _vcH51=vcH;
@@ -60,7 +60,7 @@ function moDraw(R,TF,bw,cw){
   if(!e){tzText("veri birikiyor",12+ctx.measureText(s).width,HH+13,"#8d8f98");return}
   const w=ctx.measureText(s).width,c=e.st===0?"#a4a7b0":"rgb("+(e.sn>0?TZ.U:TZ.D)+")";ctx.font="bold 11px system-ui";
   tzText(e.st===0?"yatay":(e.sn>0?"↑ yukarı, ":"↓ aşağı, ")+(e.st>0?"güçleniyor":"zayıflıyor"),12+w,HH+13,c);
-  ctx.fillStyle=c;ctx.fillText((e.m>0?"+":e.m<0?"−":"")+Math.abs(e.m*100).toFixed(2)+"%",PW+6,yc+4);
+  ctx.fillStyle=c;const v=Math.abs(e.m*100).toFixed(2);ctx.fillText((v==="0.00"?"":e.m>0?"+":"−")+v+"%",PW+6,yc+4);
 }
 const _tzVol51=tzVol;
 tzVol=function(R,TF,A,dir,bw,cw){
@@ -68,3 +68,13 @@ tzVol=function(R,TF,A,dir,bw,cw){
   try{moDraw(R,TF,bw,cw)}catch(e){console.error("MO",e)}
   _tzVol51({...R,HH:R.HH+MO.H,VH:R.VH-MO.H},TF,A,dir,bw,cw);
 };
+// eski çizim (Detaylı, footprint, ısı haritası): alt paneller şerit kadar aşağıdan başlar
+const _dp10_52=drawPart10,_dp11_52=drawPart11;
+function moShift(R,f){const {HH,VH}=R,r={...R,HH:HH+MO.H,VH:VH-MO.H};f(r);Object.assign(R,r,{HH,VH})}
+drawPart10=function(R){
+  if(!moOn()||R.VH<=MO.H+20)return _dp10_52(R);
+  moShift(R,_dp10_52);
+  try{const {W,HH,PW,span,x}=R,TF=ocTF(span,PW),cw=x(TF)-x(0);
+    ctx.save();ctx.setLineDash([]);ctx.globalAlpha=1;ctx.fillStyle="#07090e";ctx.fillRect(0,HH,W,MO.H);moDraw(R,TF,Math.max(1.5,Math.min(14,cw*.7)),cw);ctx.restore()}catch(e){console.error("MO",e)}
+};
+drawPart11=function(R){if(!moOn()||R.VH<=MO.H+20)return _dp11_52(R);moShift(R,_dp11_52)};
