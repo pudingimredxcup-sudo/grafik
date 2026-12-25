@@ -77,4 +77,4 @@ drawPart10=function(R){
   try{const {W,HH,PW,span,x}=R,TF=ocTF(span,PW),cw=x(TF)-x(0);
     ctx.save();ctx.setLineDash([]);ctx.globalAlpha=1;ctx.fillStyle="#07090e";ctx.fillRect(0,HH,W,MO.H);moDraw(R,TF,Math.max(1.5,Math.min(14,cw*.7)),cw);ctx.restore()}catch(e){console.error("MO",e)}
 };
-drawPart11=function(R){if(!moOn()||R.VH<=MO.H+20)return _dp11_52(R);moShift(R,_dp11_52)};
+drawPart11=function(R){if(!moOn()||R.VH<=MO.H+20)return _dp11_52(R);moShift(R,_dp11_52)}; const _dPrep53=drawPrep;drawPrep=function(R){const ok=_dPrep53(R),c=$("ecCard");if(ok&&c){const b=R.VH+R.CH+R.TA+6+"px";if(c.style.bottom!==b)c.style.bottom=b}return ok};   // giriş adayı kartı momentum ve hacmin üstünde durur
