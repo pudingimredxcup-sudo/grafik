@@ -3,10 +3,9 @@ on:
   push:
     paths: ['.github/workflows/gamma.yml']
   schedule:
-    - cron: '10 7,12 * * 1-5'
-    - cron: '50 14 * * 1-5'
-    - cron: '20 16,18 * * 1-5'
-    - cron: '10 20 * * 1-5'
+    - cron: '10 7,9,11,12 * * 1-5'
+    - cron: '12,42 13-20 * * 1-5'
+    - cron: '20 21 * * 1-5'
   workflow_dispatch:
 permissions:
   contents: write
@@ -49,6 +48,10 @@ jobs:
               r = {'at': o.group(1) if o else None, 'flip': f(a, 'Gamma Flip'), 'cw': f(a, 'Call Wall'), 'pw': f(a, 'Put Wall')}
               if b: r.update(zf=f(b, 'Gamma Flip'), zc=f(b, 'Call Wall'), zp=f(b, 'Put Wall'))
               if bs: r['basis'] = float(bs.group(1))
+              px = re.search(r'Price\s+([\d,]+(?:\.\d+)?)\s+(?:NQ|GC)', s)
+              if px: r['px'] = float(px.group(1).replace(',', ''))
+              r.update(c2=f(a, 'Call Wall 2'), p2=f(a, 'Put Wall 2'), nc=f(a, 'Near call wall (\u22647d)'), np=f(a, 'Near put wall (\u22647d)'))
+              r['reg'] = 1 if 'Positive gamma' in s else -1 if 'Negative gamma' in s else 0
               return r
           nq, gc = kart(0), kart(2)
           print(nq, gc)
