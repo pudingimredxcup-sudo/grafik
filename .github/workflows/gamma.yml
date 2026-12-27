@@ -1,23 +1,36 @@
 name: gamma
+# GitHub zamanlayicisi saatlerce gecikebiliyor. Bu yuzden gorev sabah bir kez baslar, 15 dakikada bir kendisi yeniler,
+# 5 saat 15 dakika sonra yerine yenisini baslatip biter. Ayni anda tek dongu calisir (en kucuk numarali olan).
 on:
   push:
     paths: ['.github/workflows/gamma.yml']
   schedule:
-    - cron: '10 7,9,11,12 * * 1-5'
-    - cron: '12,42 13-20 * * 1-5'
-    - cron: '20 21 * * 1-5'
+    - cron: '17,47 4-20 * * 1-5'
   workflow_dispatch:
+    inputs:
+      onceki:
+        description: 'bos birak'
+        default: ''
+      deneme:
+        description: '1 = kisa dongu denemesi'
+        default: '0'
 permissions:
   contents: write
+  actions: write
 jobs:
   gamma:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ONCEKI: ${{ inputs.onceki }}
+      DENEME: ${{ inputs.deneme }}
     steps:
       - uses: actions/checkout@v4
       - name: Gamma seviyelerini wyckflow.com/gex sayfasindan al
         run: |
           pip install -q playwright
-          python3 - <<'PY'
+          cat > /tmp/g.py <<'PY'
           import json, re, html
           from datetime import datetime, timezone
           from zoneinfo import ZoneInfo
@@ -68,5 +81,28 @@ jobs:
           PY
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add gamma.json
-          git diff --cached --quiet && echo "degisiklik yok" || (git commit -m "Gamma guncellendi" && git pull --rebase && git push)
+          iyi=0
+          al() {
+            python3 /tmp/g.py || { echo "okunamadi"; return 0; }
+            iyi=1
+            git add gamma.json
+            if git diff --cached --quiet; then echo "degisiklik yok"; return 0; fi
+            git commit -qm "Gamma guncellendi"
+            git pull -q --rebase && git push -q || echo "yazilamadi, sonraki turda denenir"
+          }
+          simdi() { date -u +%s; }
+          gun=$(date -u +%u)
+          bas=$(date -u -d 'today 06:30' +%s)
+          son=$(date -u -d 'today 21:40' +%s)
+          ara=900
+          tur=$(( $(simdi) + 18900 ))
+          if [ "$DENEME" = 1 ]; then gun=1; bas=0; son=$(( $(simdi) + 86400 )); ara=60; tur=$(( $(simdi) + 150 )); fi
+          al
+          case "$ONCEKI" in ''|*[!0-9]*) ONCEKI=0 ;; esac
+          if [ "$gun" -gt 5 ] || [ "$(simdi)" -ge "$son" ]; then echo "seans disi, tek sefer"; [ $iyi = 1 ]; exit; fi
+          diger=$(gh run list --workflow gamma.yml --status in_progress --limit 20 --json databaseId --jq "[.[].databaseId | select(. < $GITHUB_RUN_ID and . != $ONCEKI)] | length") || diger=0
+          if [ "$diger" != 0 ]; then echo "baska dongu calisiyor"; exit 0; fi
+          while [ "$(simdi)" -lt "$bas" ]; do sleep 60; done
+          while [ "$(simdi)" -lt "$tur" ] && [ "$(simdi)" -lt "$son" ]; do sleep $ara; al; done
+          if [ "$(simdi)" -lt "$son" ]; then gh workflow run gamma.yml -f onceki=$GITHUB_RUN_ID && echo "yenisi baslatildi"; fi
+          [ $iyi = 1 ]
