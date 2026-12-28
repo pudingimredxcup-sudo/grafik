@@ -110,3 +110,67 @@ tzDraw=function(R){
   Object.defineProperty(R,"tzB",{configurable:true,enumerable:true,get(){TX55=null;return D&&D.concat(B)},set(v){D=v}});
   try{_tzDraw55(R)}finally{TX55=null}
 };
+/* ===== g56: Noktalar (sade görünüm) =====
+   Günün olası bölgeleri altin.json'dadır: b = altın, us = US100 (CFD fiyatı), yalnızca "gun" gününde. Üstteki "Noktalar" düğmesi açıkken
+   yalnızca mum, baloncuk, POC, VWAP ve bu bölgeler çizilir; HVN/LVN, gamma, dünkü seviyeler, yatan emirler gizlenir. Kapatınca hepsi geri gelir.
+   Rol son 5 dk kapanışına göredir: bölgenin üstünde kapandıysa alış, altında kapandıysa satış; içindeyken eski rolü sürer. "Karar" bölgesi değişmez. */
+CF.CAL.US100=8;   // 28 Aralık: uygulama CFD'den 8 puan yukarıdaydı (üç ölçüm)
+const Z56={on:true,at:0,key:"",L:[]};try{Z56.on=localStorage.getItem("of_nk")!=="0"}catch(e){}
+g39Load=function(){
+  if(G39.at&&performance.now()-G39.at<600000)return;G39.at=performance.now();
+  fetch("altin.json?t="+Math.floor(Date.now()/60000)).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.fark){G39.j=j;Z56.at=0;g39Note()}}).catch(()=>{G39.at=performance.now()-540000});
+};
+function z56Calc(){
+  const j=G39.j;if(!j||RP.on||S.mode!=="live"||!S.ready||!cfOn()||j.gun!==g39Day())return [];
+  const C=ocBuild(300000,Date.now()-26*3600000),t=Date.now();
+  return ((g39Gold()?j.b:j.us)||[]).map(([lo,hi,n,c])=>{
+    if(c!=="k")for(let i=C.length-1;i>=0;i--){if((C[i].b+1)*300000>t)continue;const p=C[i].c;if(p>hi||p<lo){c=p>hi?"a":"s";break}}
+    if(c==="a")n=n.replace("satış","alış").replace("Satış","Alış");else if(c==="s")n=n.replace("alış","satış").replace("Alış","Satış");
+    const f=v=>v>=10000?Math.floor(v/1000)+"."+String(v%1000).padStart(3,"0"):String(v);
+    return {lo,hi,n,k:c,c:G39.c[c]||G39.c.k,t:n+" "+f(lo)+"–"+f(hi),lab:n+" · "+f(lo)+"–"+f(hi)}});
+}
+const _g39Zones56=g39Zones;
+g39Zones=function(){
+  if(!cfOn())return g39Gold()?_g39Zones56():[];
+  const k=SYMB+"|"+LG+"|"+S.ready,n=performance.now();if(Z56.key!==k||n-Z56.at>4000||!Z56.at){Z56.key=k;Z56.at=n;Z56.L=z56Calc()}
+  return RP.on?[]:Z56.L};
+function z56Has(){return tz()&&cfOn()&&S.mode==="live"&&g39Zones().length>0}
+function z56On(){return Z56.on&&z56Has()}
+const _tzBands56=tzBands;
+tzBands=function(R){let B=_tzBands56(R);R.z56=z56On();if(R.z56){B=B.filter(b=>b.n==="POC");R.b45=B}return B};
+const _gmLv56=gmLv;gmLv=function(){return z56On()?[]:_gmLv56()};
+const _b50_56=b50Walls;b50Walls=function(a,b){return z56On()?[]:_b50_56(a,b)};
+const _tzLines56=tzLines;
+tzLines=function(R,B){
+  const L=_tzLines56(R,B);if(!R.z56)return L;const {PW,HH,y}=R;
+  for(const z of g39Zones()){const a=Math.max(0,y(z.hi)),b=Math.min(HH,y(z.lo));if(b<2||a>HH-2)continue;
+    ctx.fillStyle="rgba("+z.c+",.16)";ctx.fillRect(0,a,PW,b-a);ctx.fillStyle="rgba("+z.c+",.95)";ctx.fillRect(0,a,3,b-a);
+    ctx.fillStyle="rgba("+z.c+",.55)";ctx.fillRect(0,a,PW,1);ctx.fillRect(0,b-1,PW,1)}
+  return L.filter(o=>!o.z&&o.s==="VWAP");
+};
+const _tzText56=tzText;let R56=null;
+tzText=function(s,X,Y,c,a){if(R56&&R56.z56&&/^[▲▼] HVN/.test(s))return;_tzText56(s,X,Y,c,a)};
+const _tzDraw56=tzDraw;
+tzDraw=function(R){
+  R56=R;let D=null;try{_tzDraw56(R);D=R.tzB}finally{R56=null}
+  if(!R.z56)return;const {PW,HH,y,vTop,vBot,lastPx}=R,Z=g39Zones(),d=g39Gold()?1:0;
+  ctx.save();ctx.font="bold 11px system-ui";ctx.textAlign="left";
+  const ys=[],pill=(s,X,Y,c)=>{if(ys.some(q=>Math.abs(q-Y)<18))return;ys.push(Y);const w=ctx.measureText(s).width+12;ctx.fillStyle="rgb("+c+")";ctx.beginPath();if(ctx.roundRect)ctx.roundRect(X,Y-8.5,w,17,5);else ctx.rect(X,Y-8.5,w,17);ctx.fill();ctx.fillStyle="#0a0d14";ctx.fillText(s,X+6,Y+4)};
+  for(const z of Z){if(z.lo>=vTop||z.hi<=vBot)continue;
+    const Y=Math.max(14,Math.min(HH-13,(Math.max(0,y(z.hi))+Math.min(HH,y(z.lo)))/2)),w=ctx.measureText(z.t).width+12,
+      X=[8,PW-w-6,(PW-w)/2].find(X=>!(D||[]).some(e=>e.X+e.r>X&&e.X-e.r<X+w&&e.Y+e.r>Y-9&&e.Y-e.r<Y+9));pill(z.t,X==null?8:X,Y,z.c)}
+  if(!R.pan){
+    const u=Z.filter(z=>z.lo>=vTop).sort((a,b)=>a.lo-b.lo)[0],q=Z.filter(z=>z.hi<=vBot).sort((a,b)=>b.hi-a.hi)[0];
+    for(const [z,a,Y,g] of [[u,"▲ ",14,u&&u.lo-lastPx],[q,"▼ ",HH-13,q&&lastPx-q.hi]])if(z){const s=a+z.t+" · "+g.toFixed(d)+(d?" $":" puan");pill(s,8,Y,z.c)}}
+  ctx.restore();
+};
+(function(){
+  const st=document.createElement("style");
+  st.textContent="#nkB{position:absolute;right:118px;top:5px;z-index:6;display:none;height:26px;padding:0 10px;border:1px solid #3a4150;border-radius:8px;background:rgba(11,11,13,.82);color:#c9ccd4;font-size:11px;font-weight:600}#nkB.on{background:#e8eaf0;color:#0a0d14;border-color:#e8eaf0}";
+  document.head.append(st);
+  const b=document.createElement("button");b.id="nkB";b.type="button";b.textContent="Noktalar";b.title="Yalnızca günün bölgelerini göster";
+  const ap=()=>{b.classList.toggle("on",Z56.on);b.setAttribute("aria-pressed",Z56.on)};
+  b.addEventListener("pointerdown",e=>e.stopPropagation());
+  b.onclick=()=>{Z56.on=!Z56.on;try{localStorage.setItem("of_nk",Z56.on?"1":"0")}catch(e){}ap();drawSig=""};ap();$("stage").append(b);
+  setInterval(()=>{try{g39Load();const s=z56Has()?"block":"none";if(b.style.display!==s)b.style.display=s}catch(e){console.error("Z56",e)}},1000);
+})();
