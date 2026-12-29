@@ -114,7 +114,7 @@ tzDraw=function(R){
    Günün olası bölgeleri altin.json'dadır: b = altın, us = US100 (CFD fiyatı), yalnızca "gun" gününde. Üstteki "Noktalar" düğmesi açıkken
    yalnızca mum, baloncuk, POC, VWAP ve bu bölgeler çizilir; HVN/LVN, gamma, dünkü seviyeler, yatan emirler gizlenir. Kapatınca hepsi geri gelir.
    Rol son 5 dk kapanışına göredir: bölgenin üstünde kapandıysa alış, altında kapandıysa satış; içindeyken eski rolü sürer. "Karar" bölgesi değişmez. */
-CF.CAL.US100=8;   // 28 Aralık: uygulama CFD'den 8 puan yukarıdaydı (üç ölçüm)
+CF.CAL.US100=0;   // 29 Aralık: 8 puanlık düzeltme kaldırıldı, uygulama CFD'den ~9 puan aşağıda kalıyordu
 const Z56={on:true,at:0,key:"",L:[]};try{Z56.on=localStorage.getItem("of_nk")!=="0"}catch(e){}
 g39Load=function(){
   if(G39.at&&performance.now()-G39.at<600000)return;G39.at=performance.now();
